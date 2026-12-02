@@ -28,18 +28,20 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class RespostaAssentoMensageriaConfig {
 
     public static final String EXCHANGE_RESPOSTAS = "ticketflow.reserva";
+    public static final String EXCHANGE_COMANDOS = "ticketflow.assento";
     public static final String EXCHANGE_MENSAGENS_MORTAS = "ticketflow.reserva.dlx";
     public static final String FILA_RESPOSTAS = "reserva.assento.respostas";
     public static final String FILA_MENSAGENS_MORTAS = "reserva.assento.respostas.dlq";
 
     @Bean
     public Declarables topologiaRespostas() {
+        TopicExchange comandos = new TopicExchange(EXCHANGE_COMANDOS, true, false);
         TopicExchange respostas = new TopicExchange(EXCHANGE_RESPOSTAS, true, false);
         FanoutExchange mensagensMortas = new FanoutExchange(EXCHANGE_MENSAGENS_MORTAS, true, false);
         Queue filaRespostas = QueueBuilder.durable(FILA_RESPOSTAS)
                 .deadLetterExchange(EXCHANGE_MENSAGENS_MORTAS).build();
         Queue filaMensagensMortas = QueueBuilder.durable(FILA_MENSAGENS_MORTAS).build();
-        return new Declarables(respostas, mensagensMortas, filaRespostas, filaMensagensMortas,
+        return new Declarables(comandos, respostas, mensagensMortas, filaRespostas, filaMensagensMortas,
                 BindingBuilder.bind(filaRespostas).to(respostas).with("assento.#"),
                 BindingBuilder.bind(filaMensagensMortas).to(mensagensMortas));
     }
