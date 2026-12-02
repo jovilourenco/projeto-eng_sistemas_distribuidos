@@ -37,10 +37,12 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import br.engsistemasdistribuidos.reserva.model.EstadoReserva;
 import br.engsistemasdistribuidos.reserva.model.Ingresso;
 import br.engsistemasdistribuidos.reserva.model.MetodoPagamento;
+import br.engsistemasdistribuidos.reserva.model.ChavePagamento;
 import br.engsistemasdistribuidos.reserva.model.Reserva;
 import br.engsistemasdistribuidos.reserva.model.SimulacaoPagamento;
 import br.engsistemasdistribuidos.reserva.model.TipoIngresso;
 import br.engsistemasdistribuidos.reserva.repository.ChaveIdempotenciaRepository;
+import br.engsistemasdistribuidos.reserva.repository.ChavePagamentoRepository;
 import br.engsistemasdistribuidos.reserva.repository.OutboxEventRepository;
 import br.engsistemasdistribuidos.reserva.repository.ReservaRepository;
 import br.engsistemasdistribuidos.reserva.service.ReservaService;
@@ -73,6 +75,9 @@ class ReservaServiceImplTests {
     private ChaveIdempotenciaRepository chaveRepository;
 
     @Mock
+    private ChavePagamentoRepository chavePagamentoRepository;
+
+    @Mock
     private TransactionTemplate transactionTemplate;
 
     private ReservaServiceImpl service;
@@ -81,7 +86,8 @@ class ReservaServiceImplTests {
     void setUp() {
         // Construção manual: o prazo (Duration) não pode ser injetado pelo @InjectMocks.
         service = new ReservaServiceImpl(redisTemplate, reservaRepository, outboxRepository, chaveRepository,
-                transactionTemplate, new ObjectMapper().registerModule(new JavaTimeModule()), PRAZO);
+                chavePagamentoRepository, transactionTemplate,
+                new ObjectMapper().registerModule(new JavaTimeModule()), PRAZO);
     }
 
     // O TransactionTemplate simulado só executa o bloco, sem transação de verdade.
@@ -282,6 +288,21 @@ class ReservaServiceImplTests {
                 SimulacaoPagamento.APROVAR);
 
         assertThat(resultado).isSameAs(atual);
+    }
+
+    @Test
+    void pagar_chaveJaUsadaSemCobranca_naoRegistraNovoPedido() {
+        Reserva reserva = reservaGravada();
+        reserva.setEstado(EstadoReserva.AGUARDANDO_PAGAMENTO);
+        when(chavePagamentoRepository.findByIdReservaAndChave(ID_COMPRA, "p-1"))
+                .thenReturn(Optional.of(new ChavePagamento(ID_COMPRA, "p-1", hashPix())));
+
+        Reserva resultado = service.solicitarPagamento(reserva, "p-1", MetodoPagamento.PIX,
+                SimulacaoPagamento.APROVAR);
+
+        assertThat(resultado).isSameAs(reserva);
+        assertThat(resultado.isPagamentoSolicitado()).isFalse();
+        verify(reservaRepository, never()).saveAndFlush(any());
     }
 
     @Test

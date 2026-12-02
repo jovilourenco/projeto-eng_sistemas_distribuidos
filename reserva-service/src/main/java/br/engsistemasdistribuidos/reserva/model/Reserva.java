@@ -80,6 +80,18 @@ public class Reserva {
     @Column(name = "data_pedido_pagamento")
     private LocalDateTime dataPedidoPagamento;
 
+    @Column(name = "intervencao_manual", nullable = false)
+    private boolean intervencaoManual;
+
+    @Column(name = "data_ultimo_reenvio")
+    private LocalDateTime dataUltimoReenvio;
+
+    @Column(name = "numero_tentativa", nullable = false)
+    private int numeroTentativa;
+
+    @Column(name = "data_tentativa")
+    private LocalDateTime dataTentativa;
+
     // Controle de concorrência otimista: dois gatilhos simultâneos na mesma compra não se sobrescrevem (ADR-002).
     // Integer (e não int): versão null indica ao Spring Data que a reserva é nova, então o save faz INSERT
     // e um id duplicado falha com violação de unicidade, em vez de virar um merge.
@@ -111,6 +123,14 @@ public class Reserva {
         this.metodoPagamento = metodo;
         this.simulacaoPagamento = simulacao;
         this.dataPedidoPagamento = quando;
+    }
+
+    public void limparPedidoPagamento() {
+        this.chavePagamento = null;
+        this.hashPagamento = null;
+        this.metodoPagamento = null;
+        this.simulacaoPagamento = null;
+        this.dataPedidoPagamento = null;
     }
 
     public UUID getId() {
@@ -211,6 +231,36 @@ public class Reserva {
 
     public LocalDateTime getDataPedidoPagamento() {
         return dataPedidoPagamento;
+    }
+
+    public boolean isIntervencaoManual() {
+        return intervencaoManual;
+    }
+
+    public void setIntervencaoManual(boolean intervencaoManual) {
+        this.intervencaoManual = intervencaoManual;
+    }
+
+    public LocalDateTime getDataUltimoReenvio() {
+        return dataUltimoReenvio;
+    }
+
+    public void setDataUltimoReenvio(LocalDateTime dataUltimoReenvio) {
+        this.dataUltimoReenvio = dataUltimoReenvio;
+    }
+
+    public int getNumeroTentativa() {
+        return numeroTentativa;
+    }
+
+    public LocalDateTime getDataTentativa() {
+        return dataTentativa;
+    }
+
+    public void iniciarTentativa(LocalDateTime quando) {
+        this.numeroTentativa++;
+        this.dataTentativa = quando;
+        this.estado = EstadoReserva.PROCESSANDO_PAGAMENTO;
     }
 
     public Integer getVersao() {

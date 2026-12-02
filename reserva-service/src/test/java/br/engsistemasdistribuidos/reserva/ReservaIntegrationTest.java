@@ -21,6 +21,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,6 +31,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -37,6 +40,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import com.jayway.jsonpath.JsonPath;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import br.engsistemasdistribuidos.reserva.repository.OutboxEventRepository;
+import br.engsistemasdistribuidos.reserva.repository.ReservaRepository;
+import br.engsistemasdistribuidos.reserva.repository.ChavePagamentoRepository;
+import br.engsistemasdistribuidos.reserva.service.PagamentoGateway;
+import br.engsistemasdistribuidos.reserva.service.impl.PagamentoSagaService;
 
 /**
  * Testes de integração das rotas /reservas e /ingressos: aplicação completa + PostgreSQL e Redis reais
@@ -70,6 +80,21 @@ class ReservaIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private ReservaRepository reservaRepository;
+
+    @Autowired
+    private OutboxEventRepository outboxEventRepository;
+
+    @Autowired
+    private ChavePagamentoRepository chavePagamentoRepository;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     // ------------------------------------------------------------------ criação
 
@@ -265,6 +290,31 @@ class ReservaIntegrationTest {
     }
 
     // ------------------------------------------------------------------ pagamento
+
+    @ParameterizedTest
+    @EnumSource(value = PagamentoGateway.Resultado.class, names = {"SEM_COBRANCA", "ANULADA"})
+    void pagamentoSemCobrancaPermiteReusarAMesmaChave(PagamentoGateway.Resultado resultado) throws Exception {
+        int usuario = novoId();
+        String id = criarReserva(usuario, novosAssentos(1));
+        String chave = novaChave();
+        pagar(id, usuario, "PIX", "APROVAR", chave).andExpect(status().isAccepted());
+        jdbcTemplate.update("""
+                UPDATE reserva.reserva SET estado = 'PROCESSANDO_PAGAMENTO', numero_tentativa = 1,
+                       data_tentativa = now() WHERE id_reserva = ?::uuid
+                """, id);
+
+        var saga = new PagamentoSagaService(reservaRepository, outboxEventRepository, transactionTemplate,
+                objectMapper, org.mockito.Mockito.mock(PagamentoGateway.class), chavePagamentoRepository);
+        saga.aplicarResultado(UUID.fromString(id), 1, resultado, java.time.LocalDateTime.now());
+
+        Integer chaves = jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM reserva.chave_pagamento
+                WHERE id_reserva = ?::uuid AND chave = ?
+                """, Integer.class, id, chave);
+        assertThat(chaves).isZero();
+        pagar(id, usuario, "PIX", "APROVAR", chave).andExpect(status().isAccepted());
+        assertThat(lerReserva(id).get("chave_pagamento")).isEqualTo(chave);
+    }
 
     @Test
     void pagar_registraOPedidoERetorna202_repeticaoDevolveOMesmoEstado() throws Exception {

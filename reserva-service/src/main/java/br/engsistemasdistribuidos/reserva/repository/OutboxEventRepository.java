@@ -6,10 +6,14 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.Optional;
 
 @Repository
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> {
     
     // Eventos não processados, do antigo para o mais novo.
     List<OutboxEvent> findByProcessadoFalseOrderByDataCriacaoAsc();
+
+    Optional<OutboxEvent> findFirstByAgregadoIdAndTipoEventoOrderByDataCriacaoDesc(String agregadoId,
+                                                                                   String tipoEvento);
 }
