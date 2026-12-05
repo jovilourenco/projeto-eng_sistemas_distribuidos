@@ -94,9 +94,9 @@ O [índice de ADRs](docs/adr/README.md) traz também o modelo e os próximos ADR
 
 ## Executando o Ambiente Local
 
-**Pré-requisitos:** Docker com Docker Compose, JDK 17 e Maven.
+**Pré-requisitos:** Docker com Docker Compose. Para rodar os serviços fora do Docker ou os testes, também JDK 17 e Maven.
 
-### 1. Infraestrutura
+### 1. Ambiente completo
 
 Crie o arquivo `.env` a partir do modelo e preencha os valores:
 
@@ -104,32 +104,44 @@ Crie o arquivo `.env` a partir do modelo e preencha os valores:
 cp .env.example .env
 ```
 
-Depois, suba PostgreSQL, Redis, RabbitMQ e Keycloak:
+Depois, suba a infraestrutura e os serviços (a primeira vez demora, pois compila cada serviço):
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 docker compose ps
 ```
 
 | Serviço | Endereço no computador |
 | :--- | :--- |
+| Eventos e Assentos | <http://localhost:8081> |
+| Pagamentos | <http://localhost:8082> |
+| Reservas | <http://localhost:8083> |
+| Keycloak | <http://localhost:8180> |
 | PostgreSQL | `localhost:5432` (configurável por `POSTGRES_PORT`) |
 | Redis | `localhost:6379` |
 | RabbitMQ | `localhost:5672`; painel em <http://localhost:15672> |
-| Keycloak | <http://localhost:8081> |
+
+A porta `8080` está reservada para o API Gateway.
+
+Para o kit de avaliação, use um prazo de pagamento curto:
+
+```bash
+RESERVA_PRAZO_PAGAMENTO=20s docker compose up -d
+```
 
 O `init.sql` só é executado quando o volume do PostgreSQL é criado. Para recriar os bancos, use `docker compose down -v`, que **apaga os dados locais**, e suba o ambiente novamente.
 
-### 2. Serviços
+### 2. Um serviço fora do Docker
 
-Todos os serviços e o Keycloak usam a porta `8081` por padrão. Por isso, defina uma porta livre com `SERVER_PORT` para cada serviço:
+Suba só a infraestrutura e rode o serviço pelo Maven ou pela IDE:
 
 ```bash
+docker compose up -d postgres redis rabbitmq keycloak
 cd evento-assento-service
-DB_PORT=5432 DB_USER=<usuario> DB_PASSWORD=<senha> SERVER_PORT=8090 mvn spring-boot:run
+DB_PORT=5432 DB_USER=<usuario> DB_PASSWORD=<senha> RABBITMQ_USER=<usuario> RABBITMQ_PASSWORD=<senha> SERVER_PORT=8081 mvn spring-boot:run
 ```
 
-Use os mesmos valores de `DB_USER` e `DB_PASSWORD` do `.env`. Não defina `DB_NAME` nesse comando: cada serviço já aponta para o próprio banco por padrão.
+Use os mesmos valores do `.env` e, em `DB_PORT`, o valor de `POSTGRES_PORT`. Não defina `DB_NAME` nesse comando: cada serviço já aponta para o próprio banco por padrão. Defina `SERVER_PORT` conforme a tabela acima.
 
 ### 3. Testes
 
