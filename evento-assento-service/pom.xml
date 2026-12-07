@@ -19,6 +19,7 @@
 		<org.mapstruct.version>1.5.5.Final</org.mapstruct.version>
 		<!-- A versão gerenciada pelo Spring Boot 3.1.5 (1.18.x) usa uma API do Docker que o Docker Engine 29 recusa. -->
 		<testcontainers.version>1.21.4</testcontainers.version>
+		<tomcat.version>10.1.55</tomcat.version>
 	</properties>
 
 	<dependencies>
