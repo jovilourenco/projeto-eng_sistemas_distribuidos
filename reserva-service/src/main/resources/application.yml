@@ -65,6 +65,5 @@ reserva:
   mensageria:
     habilitada: ${RESERVA_MENSAGERIA_HABILITADA:false}
 
-# 8081 já é usada pelo evento-assento-service e pelo Keycloak no docker-compose.
 server:
-  port: 8082
+  port: 8083
