@@ -8,8 +8,11 @@ on:
 
 jobs:
   trivy-scan:
-    name: Scan Terraform com Trivy
+    name: Scan com Trivy
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     
     steps:
       - name: Faz o checkout
@@ -18,22 +21,25 @@ jobs:
       - name: Run Trivy
         uses: aquasecurity/trivy-action@master
         with:
-          scan-type: 'config'
+          scan-type: 'fs'
           scan-ref: '.'
-          format: 'table'
+          scanners: 'vuln,config,secret'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH,MEDIUM'
       
       - name: Envia resultados para o GitHub Security
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: 'trivy-results.sarif'
       
-      - name: Mostrar resumo
+      - name: Mostrar resumo no log
         uses: aquasecurity/trivy-action@master
         if: always()
         with:
           scan-type: 'config'
           scan-ref: '.'
+          scanners: 'vuln,config,secret'
           format: 'table'
           severity: 'CRITICAL,HIGH'
