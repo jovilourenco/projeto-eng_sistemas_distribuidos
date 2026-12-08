@@ -181,10 +181,12 @@ Esta seção compila as declarações de uso de IA feitas nas descrições dos P
   * Claude;
   * Claude Code (Anthropic);
   * Codex, da OpenAI, com o modelo GPT-6 Sol utilizado na estilização visual dos diagramas;
+  * Codex, da OpenAI, na configuração do realm Keycloak da issue;
   * DeepSeek.
 
 * **Em quais partes do trabalho a IA atuou:** a IA foi utilizada para:
   * alterar o compose com o Keycloak, adicionar os healthchecks e depurar o conflito de porta;
+  * configurar o realm `ticketflow`, seus papéis e usuários de teste, importá-lo pelo Docker Compose e documentar testes com `curl` e Postman;
   * diagnosticar o erro de build e sugerir e orientar a correção;
   * estruturar migração, entidade, camadas e testes;
   * leitura e síntese dos materiais do repositório, criação dos arquivos draw.io e exportação dos PNGs, atualização das referências no README, revisão da descrição do PR e integração com o GitHub para criar o PR, que foi posteriormente revisado;
@@ -200,9 +202,11 @@ Esta seção compila as declarações de uso de IA feitas nas descrições dos P
   * foi orientada a manter o tom técnico de sistemas distribuídos, garantindo tabelas precisas e sem a invenção de informações;
   * escrever os ADRs como documentos anteriores à implementação, sem justificar escolhas pelo código existente e sem referências bibliográficas (a referência são os slides da disciplina); cada decisão foi escolhida pela autora;
   * seguir os ADRs 001 a 003 e o padrão de código existente no serviço, com a regra "simples, mas seguro", e limitar o escopo ao texto da issue, separando o que não é necessário para a Entrega 2.
+  * seguir os critérios da issue #65 para configurar o realm, o cliente, os papéis, os usuários de teste e as instruções para obter tokens;
 
 * **Avaliação do uso da IA:**
   * os arquivos draw.io foram validados como XML, os PNGs foram abertos e inspecionados visualmente, e `git diff --check` não apontou problemas de formatação;
   * a lógica, as conexões, os nomes e as inferências dos diagramas foram revisados à luz do PDF da proposta; foram corrigidos pontos que o modelo havia interpretado de forma inadequada e foi conferida a representação das decisões arquiteturais no nível 2;
   * as decisões e as correções apontadas pelos avaliadores foram lidas e validadas pela autora antes da abertura do PR;
   * o código foi testado e revisado antes da abertura do PR; os revisores não encontraram erros de correção, e os ajustes aplicados foram de robustez (fila de mensagens mortas, fuso horário de `reservado_em`) e de simplificação.
+  * o usuário validou a importação do realm, obteve um token com `curl` e confirmou nele o papel `USUARIO`.
