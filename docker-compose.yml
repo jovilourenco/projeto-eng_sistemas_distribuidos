@@ -1,3 +1,15 @@
+# Banco e broker comuns aos serviços da aplicação (cada um define o seu DB_NAME)
+x-banco: &banco
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_USER: ${DB_USER}
+  DB_PASSWORD: ${DB_PASSWORD}
+  SPRING_JPA_SHOW_SQL: "false"   # o log de cada SQL atrapalha os testes de carga
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: 5672
+  RABBITMQ_USER: ${RABBITMQ_USER}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+
 services:
   # 1. PostgreSQL (uma instância, um banco lógico por serviço, criados no init.sql)
   postgres:
@@ -64,9 +76,68 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
     ports:
-      - "8081:8080"   # 8081 no seu computador, para não colidir com os serviços Spring (8080)
+      - "8180:8080"   # 8180 no seu computador; 8080 fica reservada para o API Gateway
     volumes:
       - keycloak_data:/opt/keycloak/data
+
+  # 5 a 7. Serviços da aplicação
+  # Plano de portas: Gateway 8080 (futuro), Eventos 8081, Pagamentos 8082, Reservas 8083, Keycloak 8180.
+  evento-assento-service:
+    build: ./evento-assento-service
+    container_name: ticketflow_evento_assento
+    environment:
+      <<: *banco
+      DB_NAME: evento_assento_db
+      SERVER_PORT: 8081
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  pagamento-service:
+    build: ./pagamento-service
+    container_name: ticketflow_pagamento
+    environment:
+      <<: *banco
+      DB_NAME: pagamento_db
+      SERVER_PORT: 8082
+    ports:
+      - "8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  reserva-service:
+    build: ./reserva-service
+    container_name: ticketflow_reserva
+    environment:
+      <<: *banco
+      DB_NAME: reserva_db
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Prazo para pagar a reserva. Padrão 9m; o kit de avaliação precisa de 20s.
+      RESERVA_PRAZOPAGAMENTO: ${RESERVA_PRAZO_PAGAMENTO:-9m}
+      # Intervalo da rotina de expiração (#53) e do relay do Outbox (#49). Para o kit: PT2S e 1000.
+      RESERVA_EXPIRACAO_INTERVALO: ${RESERVA_EXPIRACAO_INTERVALO:-PT30S}
+      OUTBOX_RELAY_INTERVALO_MS: ${OUTBOX_RELAY_INTERVALO_MS:-5000}
+      # Serviço de Pagamentos dentro da rede do Compose (cliente HTTP da #51)
+      PAGAMENTO_SERVICE_URL: http://pagamento-service:8082
+      SERVER_PORT: 8083
+    ports:
+      - "8083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      pagamento-service:
+        condition: service_healthy
 
 volumes:
   postgres_data:
