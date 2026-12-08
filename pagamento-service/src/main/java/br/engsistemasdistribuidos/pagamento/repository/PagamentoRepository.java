@@ -39,4 +39,23 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
             @Param("chaveIdempotencia") String chaveIdempotencia,
             @Param("dataCriacao") LocalDateTime dataCriacao
     );
+
+    // A resolução disputa a mesma chave única da cobrança: quem inserir primeiro define
+    // o resultado definitivo da tentativa, inclusive quando a cobrança ainda está atrasada.
+    @Modifying
+    @Query(value = """
+            INSERT INTO pagamento.pagamento (
+                id, id_compra, tentativa, status, chave_idempotencia, data_criacao
+            ) VALUES (
+                :id, :idCompra, :tentativa, 'ANULADA', :chaveIdempotencia, :dataCriacao
+            )
+            ON CONFLICT (chave_idempotencia) DO NOTHING
+            """, nativeQuery = true)
+    int anularSeNaoExistir(
+            @Param("id") UUID id,
+            @Param("idCompra") UUID idCompra,
+            @Param("tentativa") Integer tentativa,
+            @Param("chaveIdempotencia") String chaveIdempotencia,
+            @Param("dataCriacao") LocalDateTime dataCriacao
+    );
 }

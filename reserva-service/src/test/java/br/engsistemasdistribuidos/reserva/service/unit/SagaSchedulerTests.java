@@ -2,10 +2,10 @@ package br.engsistemasdistribuidos.reserva.service.unit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,7 +26,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import br.engsistemasdistribuidos.reserva.model.EstadoReserva;
 import br.engsistemasdistribuidos.reserva.model.Ingresso;
-import br.engsistemasdistribuidos.reserva.model.MotivoCancelamento;
 import br.engsistemasdistribuidos.reserva.model.OutboxEvent;
 import br.engsistemasdistribuidos.reserva.model.Reserva;
 import br.engsistemasdistribuidos.reserva.repository.OutboxEventRepository;
@@ -66,33 +65,11 @@ class SagaSchedulerTests {
     }
 
     @Test
-    void prazoVencido_iniciadaEntraEmCompensacaoUmaVez() {
-        Reserva reserva = reserva(EstadoReserva.INICIADA);
-        when(reservaRepository.findByEstadoInAndDataExpiracaoLessThanEqual(any(), any()))
-                .thenReturn(List.of(reserva));
-        when(reservaRepository.findComIngressosById(reserva.getId())).thenReturn(Optional.of(reserva));
+    void cicloDaSagaNaoExecutaExpiracaoReservadaParaIssue53() {
+        scheduler.executar();
 
-        scheduler.processarPrazos(AGORA);
-        scheduler.processarPrazos(AGORA);
-
-        assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.COMPENSANDO);
-        assertThat(reserva.getMotivoCancelamento()).isEqualTo(MotivoCancelamento.PRAZO_VENCIDO);
-        ArgumentCaptor<OutboxEvent> evento = ArgumentCaptor.forClass(OutboxEvent.class);
-        verify(outboxRepository, times(1)).save(evento.capture());
-        assertThat(evento.getValue().getTipoEvento()).isEqualTo("assento.liberar");
-    }
-
-    @Test
-    void prazoVencido_aguardandoPagamentoEntraEmCompensacao() {
-        Reserva reserva = reserva(EstadoReserva.AGUARDANDO_PAGAMENTO);
-        when(reservaRepository.findByEstadoInAndDataExpiracaoLessThanEqual(any(), any()))
-                .thenReturn(List.of(reserva));
-        when(reservaRepository.findComIngressosById(reserva.getId())).thenReturn(Optional.of(reserva));
-
-        scheduler.processarPrazos(AGORA);
-
-        assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.COMPENSANDO);
-        assertThat(reserva.getMotivoCancelamento()).isEqualTo(MotivoCancelamento.PRAZO_VENCIDO);
+        verify(reservaRepository).findByEstadoIn(any());
+        verifyNoMoreInteractions(reservaRepository);
     }
 
     @Test

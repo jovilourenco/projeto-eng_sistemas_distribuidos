@@ -83,6 +83,21 @@ public class PagamentoServiceImpl implements PagamentoService {
                 ));
     }
 
+    @Override
+    @Transactional
+    public Pagamento resolverPagamento(UUID idCompra, Integer tentativa) {
+        String chaveIdempotencia = idCompra + ":" + tentativa;
+
+        // O registro ANULADA usa a chave original. Se já houve cobrança, o conflito
+        // preserva seu resultado; se não, impede que uma cobrança atrasada aconteça depois.
+        pagamentoRepository.anularSeNaoExistir(
+                UUID.randomUUID(), idCompra, tentativa, chaveIdempotencia, LocalDateTime.now());
+
+        return pagamentoRepository.findByChaveIdempotencia(chaveIdempotencia)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Tentativa não encontrada após resolução idempotente: " + chaveIdempotencia));
+    }
+
     private void simularAtraso(long milissegundos) {
         try {
             Thread.sleep(milissegundos);

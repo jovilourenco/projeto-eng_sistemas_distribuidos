@@ -144,4 +144,56 @@ public class PagamentoServiceImplTests {
         assertThat(resultado).isSameAs(pagamentoExistente);
         verifyNoInteractions(outboxRepository);
     }
+
+    @Test
+    void resolverSemCobrancaRegistraAnulacaoNaMesmaChaveDaTentativa() {
+        var idCompra = UUID.randomUUID();
+        var chave = idCompra + ":2";
+        var anulada = new Pagamento(
+                UUID.randomUUID(), idCompra, 2, null, "ANULADA",
+                null, null, chave, LocalDateTime.now());
+        when(pagamentoRepository.findByChaveIdempotencia(chave)).thenReturn(Optional.of(anulada));
+
+        var resultado = service.resolverPagamento(idCompra, 2);
+
+        assertThat(resultado.getStatus()).isEqualTo("ANULADA");
+        verify(pagamentoRepository).anularSeNaoExistir(
+                any(UUID.class), eq(idCompra), eq(2), eq(chave), any(LocalDateTime.class));
+        verifyNoInteractions(outboxRepository);
+    }
+
+    @Test
+    void resolverDepoisDaCobrancaPreservaResultadoExistente() {
+        var idCompra = UUID.randomUUID();
+        var chave = idCompra + ":1";
+        var aprovada = new Pagamento(UUID.randomUUID(), idCompra, 1,
+                new BigDecimal("100.00"), "APROVADO", MetodoPagamento.PIX,
+                SimulacaoPagamento.APROVAR, chave, LocalDateTime.now());
+        when(pagamentoRepository.anularSeNaoExistir(
+                any(UUID.class), eq(idCompra), eq(1), eq(chave), any(LocalDateTime.class)))
+                .thenReturn(0);
+        when(pagamentoRepository.findByChaveIdempotencia(chave)).thenReturn(Optional.of(aprovada));
+
+        assertThat(service.resolverPagamento(idCompra, 1)).isSameAs(aprovada);
+        verifyNoInteractions(outboxRepository);
+    }
+
+    @Test
+    void cobrancaTardiaDepoisDaAnulacaoNaoGeraEvento() {
+        var idCompra = UUID.randomUUID();
+        var chave = idCompra + ":1";
+        var anulada = new Pagamento(UUID.randomUUID(), idCompra, 1,
+                null, "ANULADA", null, null, chave, LocalDateTime.now());
+        when(pagamentoRepository.inserirSeNaoExistir(
+                any(UUID.class), eq(idCompra), eq(1), eq(new BigDecimal("100.00")),
+                eq("APROVADO"), eq("PIX"), eq("ATRASAR"), eq(chave), any(LocalDateTime.class)))
+                .thenReturn(0);
+        when(pagamentoRepository.findByChaveIdempotencia(chave)).thenReturn(Optional.of(anulada));
+
+        var resultado = service.processarPagamento(idCompra, 1, new BigDecimal("100.00"),
+                MetodoPagamento.PIX, SimulacaoPagamento.ATRASAR);
+
+        assertThat(resultado).isSameAs(anulada);
+        verifyNoInteractions(outboxRepository);
+    }
 }

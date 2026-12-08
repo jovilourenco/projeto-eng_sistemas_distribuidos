@@ -151,6 +151,20 @@ class PagamentoSagaServiceTests {
     }
 
     @Test
+    void anuladaDentroDoPrazoLiberaPedidoParaNovaTentativa() {
+        Reserva reserva = reserva(EstadoReserva.AGUARDANDO_PAGAMENTO);
+        reserva.iniciarTentativa(LocalDateTime.now().minusMinutes(1));
+        when(reservaRepository.findComIngressosById(idCompra)).thenReturn(Optional.of(reserva));
+
+        service.aplicarResultado(idCompra, 1, PagamentoGateway.Resultado.ANULADA, LocalDateTime.now());
+
+        assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.AGUARDANDO_PAGAMENTO);
+        assertThat(reserva.isPagamentoSolicitado()).isFalse();
+        verify(chavePagamentoRepository).deleteByIdReservaAndChave(idCompra, "chave");
+        verify(outboxRepository, never()).save(any());
+    }
+
+    @Test
     void semCobrancaLiberaNovoPedidoSemRepetirTentativaAnterior() {
         Reserva reserva = reserva(EstadoReserva.AGUARDANDO_PAGAMENTO);
         when(reservaRepository.findComIngressosById(idCompra)).thenReturn(Optional.of(reserva));

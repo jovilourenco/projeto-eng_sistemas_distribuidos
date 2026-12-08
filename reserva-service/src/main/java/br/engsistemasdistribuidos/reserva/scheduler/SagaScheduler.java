@@ -18,7 +18,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import br.engsistemasdistribuidos.reserva.mensageria.ComandoAssento;
 import br.engsistemasdistribuidos.reserva.model.EstadoReserva;
-import br.engsistemasdistribuidos.reserva.model.MotivoCancelamento;
 import br.engsistemasdistribuidos.reserva.model.OutboxEvent;
 import br.engsistemasdistribuidos.reserva.model.Reserva;
 import br.engsistemasdistribuidos.reserva.repository.OutboxEventRepository;
@@ -29,8 +28,6 @@ import br.engsistemasdistribuidos.reserva.service.impl.PagamentoSagaService;
 public class SagaScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(SagaScheduler.class);
-    private static final List<EstadoReserva> ESTADOS_EXPIRAVEIS =
-            List.of(EstadoReserva.INICIADA, EstadoReserva.AGUARDANDO_PAGAMENTO);
     private static final List<EstadoReserva> ESTADOS_PENDENTES =
             List.of(EstadoReserva.INICIADA, EstadoReserva.CONFIRMANDO, EstadoReserva.COMPENSANDO);
     private static final Duration INTERVALO_REENVIO = Duration.ofMinutes(1);
@@ -54,40 +51,8 @@ public class SagaScheduler {
     @Scheduled(fixedDelay = 30_000)
     public void executar() {
         LocalDateTime agora = LocalDateTime.now();
-        processarPrazos(agora);
         reenviarComandos(agora);
         resolverPagamentos(agora);
-    }
-
-    public void processarPrazos(LocalDateTime agora) {
-        var vencidas = reservaRepository.findByEstadoInAndDataExpiracaoLessThanEqual(ESTADOS_EXPIRAVEIS, agora);
-        for (Reserva reserva : vencidas) {
-            try {
-                expirar(reserva.getId(), agora);
-            } catch (ObjectOptimisticLockingFailureException e) {
-                // Outra transição venceu; a próxima execução reavalia o estado confirmado.
-                log.debug("Compra {} alterada durante a verificação do prazo", reserva.getId());
-            }
-        }
-    }
-
-    private void expirar(UUID idCompra, LocalDateTime agora) {
-        transactionTemplate.execute(status -> {
-            var encontrada = reservaRepository.findComIngressosById(idCompra);
-            if (encontrada.isEmpty()) {
-                return null;
-            }
-            Reserva reserva = encontrada.get();
-            if (!ESTADOS_EXPIRAVEIS.contains(reserva.getEstado())
-                    || reserva.getDataExpiracao().isAfter(agora)) {
-                return null;
-            }
-            reserva.setEstado(EstadoReserva.COMPENSANDO);
-            reserva.setMotivoCancelamento(MotivoCancelamento.PRAZO_VENCIDO);
-            reservaRepository.saveAndFlush(reserva);
-            gravarComando(reserva, ComandoAssento.LIBERAR);
-            return null;
-        });
     }
 
     public void reenviarComandos(LocalDateTime agora) {
