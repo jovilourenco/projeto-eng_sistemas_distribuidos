@@ -121,6 +121,11 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       # Prazo para pagar a reserva. Padrão 9m; o kit de avaliação precisa de 20s.
       RESERVA_PRAZOPAGAMENTO: ${RESERVA_PRAZO_PAGAMENTO:-9m}
+      # Intervalo da rotina de expiração (#53) e do relay do Outbox (#49). Para o kit: PT2S e 1000.
+      RESERVA_EXPIRACAO_INTERVALO: ${RESERVA_EXPIRACAO_INTERVALO:-PT30S}
+      OUTBOX_RELAY_INTERVALO_MS: ${OUTBOX_RELAY_INTERVALO_MS:-5000}
+      # Serviço de Pagamentos dentro da rede do Compose (cliente HTTP da #51)
+      PAGAMENTO_SERVICE_URL: http://pagamento-service:8082
       SERVER_PORT: 8083
     ports:
       - "8083:8083"
@@ -128,6 +133,10 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      pagamento-service:
         condition: service_healthy
 
 volumes:

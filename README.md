@@ -126,7 +126,7 @@ A porta `8080` está reservada para o API Gateway.
 Para o kit de avaliação, use um prazo de pagamento curto:
 
 ```bash
-RESERVA_PRAZO_PAGAMENTO=20s docker compose up -d
+RESERVA_PRAZO_PAGAMENTO=20s RESERVA_EXPIRACAO_INTERVALO=PT2S OUTBOX_RELAY_INTERVALO_MS=1000 docker compose up -d
 ```
 
 O `init.sql` só é executado quando o volume do PostgreSQL é criado. Para recriar os bancos, use `docker compose down -v`, que **apaga os dados locais**, e suba o ambiente novamente.
