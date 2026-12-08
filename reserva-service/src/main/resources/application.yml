@@ -46,3 +46,22 @@ reserva:
 
 server:
   port: 8083
+
+pagamento:
+  client:
+    base-url: ${PAGAMENTO_SERVICE_URL:http://localhost:8082}
+    connect-timeout: 500ms
+    read-timeout: 5s
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      pagamentoClient:
+        registerHealthIndicator: true
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
