@@ -504,7 +504,75 @@ class ReservaIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    // ------------------------------------------------------------------ expiração (issue #53)
+
+    @Autowired
+    private br.engsistemasdistribuidos.reserva.service.ReservaService reservaService;
+
+    @Test
+    void expiracao_compraVencidaSemPagamento_vaiParaCompensandoEPedeALiberacaoDosAssentos() throws Exception {
+        int usuario = novoId();
+        List<Integer> assentos = novosAssentos(2);
+        String id = criarReserva(usuario, assentos);
+        mudarEstado(id, "AGUARDANDO_PAGAMENTO", null);
+        vencer(id);
+
+        reservaService.expirarReservasVencidas();
+
+        mockMvc.perform(get("/reservas/{id}", id).header(HEADER_ID, usuario))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("COMPENSANDO"))
+                .andExpect(jsonPath("$.status").value("EXPIRADA"))
+                .andExpect(jsonPath("$.motivoCancelamento").value("PRAZO_VENCIDO"));
+        List<String> comandos = comandosNoOutbox(id, "assento.liberar");
+        assertThat(comandos).hasSize(1);
+        assertThat(JsonPath.<List<Integer>>read(comandos.get(0), "$.idAssentos")).containsExactlyElementsOf(assentos);
+        // A trava só sai em CANCELADA (orquestrador, issue #50): a rotina não mexe no Redis.
+        assertThat(redisTemplate.opsForValue().get("assento:trava:" + assentos.get(0))).isEqualTo(id);
+    }
+
+    @Test
+    void expiracao_compraDentroDoPrazo_naoMuda() throws Exception {
+        String id = criarReserva(novoId(), novosAssentos(1));
+
+        reservaService.expirarReservasVencidas();
+
+        assertThat(lerReserva(id).get("estado")).isEqualTo("INICIADA");
+        assertThat(comandosNoOutbox(id, "assento.liberar")).isEmpty();
+    }
+
+    @Test
+    void expiracao_pagamentoEmProcessamento_naoExpira() throws Exception {
+        String id = criarReserva(novoId(), novosAssentos(1));
+        mudarEstado(id, "PROCESSANDO_PAGAMENTO", null);
+        vencer(id);
+
+        reservaService.expirarReservasVencidas();
+
+        assertThat(lerReserva(id).get("estado")).isEqualTo("PROCESSANDO_PAGAMENTO");
+        assertThat(comandosNoOutbox(id, "assento.liberar")).isEmpty();
+    }
+
+    @Test
+    void expiracao_duasExecucoesSeguidas_geramUmUnicoComando() throws Exception {
+        String id = criarReserva(novoId(), novosAssentos(1));
+        vencer(id);
+
+        reservaService.expirarReservasVencidas();
+        reservaService.expirarReservasVencidas();
+
+        assertThat(lerReserva(id).get("estado")).isEqualTo("COMPENSANDO");
+        assertThat(comandosNoOutbox(id, "assento.liberar")).hasSize(1);
+    }
+
     // ------------------------------------------------------------------ auxiliares
+
+    // O prazo é calculado no Java (LocalDateTime.now), então o teste também usa o relógio do Java, e não o now() do banco.
+    private void vencer(String id) {
+        java.time.LocalDateTime agora = java.time.LocalDateTime.now();
+        jdbcTemplate.update("UPDATE reserva.reserva SET data_reserva = ?, data_expiracao = ? WHERE id_reserva = ?::uuid",
+                agora.minusMinutes(20), agora.minusSeconds(1), id);
+    }
 
     private ResultActions reservar(int usuario, List<Integer> assentos, String tipo, String chave) throws Exception {
         var requisicao = post("/reservas")
