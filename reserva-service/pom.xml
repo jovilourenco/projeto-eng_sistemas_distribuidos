@@ -20,6 +20,7 @@
         <byte-buddy.version>1.15.10</byte-buddy.version>
         <!-- O 1.18.x do Spring Boot 3.1 não conversa com o Docker Engine 29+ (exige API >= 1.44). -->
         <testcontainers.version>1.21.4</testcontainers.version>
+		<tomcat.version>10.1.55</tomcat.version>
 	</properties>
 
 	<dependencies>
