@@ -331,6 +331,48 @@ public class ReservaServiceImpl implements ReservaService {
         return chaveRepository.existsByIdReservaAndOperacaoAndChave(idReserva, OperacaoIdempotente.CANCELAMENTO, chave);
     }
 
+    // ------------------------------------------------------------------ expiração (ADR-002, itens 3 e 7)
+
+    @Override
+    public int expirarReservasVencidas() {
+        // Só INICIADA e AGUARDANDO_PAGAMENTO: em PROCESSANDO_PAGAMENTO a compra não expira (ADR-002, item 4).
+        List<Reserva> vencidas = reservaRepository.findTop100ByEstadoInAndDataExpiracaoLessThanEqualOrderByDataExpiracaoAsc(
+                List.of(EstadoReserva.INICIADA, EstadoReserva.AGUARDANDO_PAGAMENTO), LocalDateTime.now());
+
+        int expiradas = 0;
+        for (Reserva candidata : vencidas) {
+            UUID id = candidata.getId();
+            try {
+                // Uma transação por compra: uma falha não impede as demais de expirarem.
+                if (Boolean.TRUE.equals(transactionTemplate.execute(status -> expirar(id)))) {
+                    expiradas++;
+                }
+            } catch (ObjectOptimisticLockingFailureException e) {
+                // O usuário pagou ou cancelou ao mesmo tempo. A próxima execução reavalia a compra.
+                log.debug("Reserva {} alterada durante a expiração; será reavaliada", id);
+            } catch (RuntimeException e) {
+                log.error("Falha ao expirar a reserva {}; nova tentativa na próxima execução", id, e);
+            }
+        }
+        return expiradas;
+    }
+
+    private boolean expirar(UUID id) {
+        // Relê dentro da transação: a compra pode ter mudado desde a consulta.
+        Reserva reserva = reservaRepository.findComIngressosById(id).orElse(null);
+        if (reserva == null || !reserva.getEstado().aguardandoUsuario()
+                || LocalDateTime.now().isBefore(reserva.getDataExpiracao())) {
+            return false;
+        }
+        reserva.setEstado(EstadoReserva.COMPENSANDO);
+        reserva.setMotivoCancelamento(MotivoCancelamento.PRAZO_VENCIDO);
+        Reserva salva = reservaRepository.saveAndFlush(reserva);
+        // COMPENSANDO: envia assento.liberar. A trava do Redis só sai em CANCELADA, quando o Serviço de Eventos
+        // e Assentos confirmar a liberação (orquestrador, issue #50); até lá ela expira sozinha pela validade.
+        enviarComando(ComandoAssento.LIBERAR, salva);
+        return true;
+    }
+
     // ------------------------------------------------------------------ auxiliares
 
     // Grava o comando no Outbox, na transação corrente. O relay publica no RabbitMQ (ADR-001).

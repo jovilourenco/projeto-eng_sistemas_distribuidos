@@ -43,7 +43,9 @@ spring:
 # Prazo para pagamento da reserva e validade da trava dos assentos no Redis (ADR-002 e ADR-003).
 reserva:
   prazo-pagamento: 9m
+  expiracao:
+    # Intervalo da rotina que expira compras vencidas (ISO-8601). 30 s no ADR-002; PT2S nos testes de carga.
+    intervalo: PT30S
 
-# 8081 já é usada pelo evento-assento-service e pelo Keycloak no docker-compose.
 server:
-  port: 8082
+  port: 8083
