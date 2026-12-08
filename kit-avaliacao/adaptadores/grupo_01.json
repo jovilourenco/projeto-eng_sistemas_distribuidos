@@ -1,7 +1,7 @@
 {
   "grupo": "grupo_01",
   "descricao": "TicketFlow, adaptado: ids inteiros traduzidos em lib.js; usuário por cabeçalhos X-Usuario-* (autenticação simulada); estado lido dos bancos em verificar.py.",
-  "base_url": "http://localhost:8082",
+  "base_url": "http://localhost:8083",
   "cabecalhos": {},
   "cabecalho_idempotencia": "Idempotency-Key",
   "cabecalhos_teste": {},
@@ -72,8 +72,8 @@
     }
   },
   "caos": {
-    "diretorio_compose": "",
-    "servico_para_derrubar": ""
+    "diretorio_compose": "..",
+    "servico_para_derrubar": "pagamento-service"
   },
-  "pendencias_do_grupo": "Endereços por rota até o Gateway existir (listagem no Eventos, resto no Reservas); ajustar as portas quando o Compose completo (#52) fixar o plano. A listagem por setor depende da issue #55."
+  "pendencias_do_grupo": "Endereços por rota até o Gateway existir: listagem no Eventos (8081), resto no Reservas (8083), conforme o plano de portas do #52. A listagem por setor depende da issue #55. O teste de caos derruba o Serviço de Pagamentos (Circuit Breaker)."
 }
