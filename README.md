@@ -146,6 +146,28 @@ O [pipeline de CI](.github/workflows/ci.yml) executa build, testes e análise no
 
 Abra os Pull Requests para a branch `dev`. **Todo PR deve trazer uma linha dizendo se usou IA e para quê**, inclusive quando a resposta for "não usei". Essas linhas alimentam a declaração abaixo.
 
+### Keycloak local
+
+O Docker Compose importa `keycloak/realm-ticketflow.json`, que configura o realm `ticketflow`, o cliente `ticketflow-api`, os papéis `USUARIO` e `GESTOR_EVENTO` e dois usuários de teste. Use `curl` ou Postman para solicitar um token no endpoint `http://localhost:8081/realms/ticketflow/protocol/openid-connect/token`.
+
+No Postman, selecione `POST` e `Body > x-www-form-urlencoded`. Envie `grant_type=password`, `client_id=ticketflow-api`, `client_secret=ticketflow-dev-secret`, `username=usuario.teste` e `password=usuario123`.
+
+Com `curl`:
+
+```bash
+curl -X POST http://localhost:8081/realms/ticketflow/protocol/openid-connect/token \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -d 'grant_type=password' \
+  -d 'client_id=ticketflow-api' \
+  -d 'client_secret=ticketflow-dev-secret' \
+  -d 'username=usuario.teste' \
+  -d 'password=usuario123'
+```
+
+Para testar `GESTOR_EVENTO`, use `gestor.teste` / `gestor123`. As credenciais e o segredo são fictícios e apenas para desenvolvimento local.
+
+O Keycloak importa o arquivo na inicialização. Se o volume `keycloak_data` já contiver o realm `ticketflow`, edições no JSON não serão reaplicadas automaticamente. Em desenvolvimento local, para recriar os dados do Keycloak a partir do arquivo atualizado, remova o volume (`docker compose down -v`) e suba o Compose novamente.
+
 ---
 
 ## Declaração Obrigatória: Ferramentas de IA utilizadas
