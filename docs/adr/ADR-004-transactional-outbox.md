@@ -1,6 +1,6 @@
 # ADR-004: Transactional Outbox
 
-- **Status:** Pendente
+- **Status:** Aceito
 - **Data:** 2026-12-08
 - **Issue:** #79
 
