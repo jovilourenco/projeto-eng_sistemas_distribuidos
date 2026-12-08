@@ -81,8 +81,8 @@ services:
       - keycloak_data:/opt/keycloak/data
       - ./keycloak/realm-ticketflow.json:/opt/keycloak/data/import/realm-ticketflow.json:ro
 
-  # 5 a 7. Serviços da aplicação
-  # Plano de portas: Gateway 8080 (futuro), Eventos 8081, Pagamentos 8082, Reservas 8083, Keycloak 8180.
+  # 5 a 8. Serviços da aplicação e API Gateway
+  # Plano de portas: Gateway 8080, Eventos 8081, Pagamentos 8082, Reservas 8083, Keycloak 8180.
   evento-assento-service:
     build: ./evento-assento-service
     container_name: ticketflow_evento_assento
@@ -138,6 +138,36 @@ services:
       rabbitmq:
         condition: service_healthy
       pagamento-service:
+        condition: service_healthy
+
+  # 8. API Gateway: ponto de entrada único (valida o JWT, repassa o usuário em X-Usuario-* e aplica o rate limit)
+  api-gateway:
+    build: ./api-gateway
+    container_name: ticketflow_api_gateway
+    environment:
+      SERVER_PORT: 8080
+      EVENTO_ASSENTO_SERVICE_URL: http://evento-assento-service:8081
+      RESERVA_SERVICE_URL: http://reserva-service:8083
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Chaves buscadas pela rede do Compose; o issuer é o do token, pedido pelo cliente em localhost:8180
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/ticketflow/protocol/openid-connect/certs
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/ticketflow
+      # false só no perfil de teste do kit de avaliação (ADR-006)
+      GATEWAY_AUTENTICACAO_HABILITADA: ${GATEWAY_AUTENTICACAO_HABILITADA:-true}
+      GATEWAY_RATE_LIMIT_POR_SEGUNDO: ${GATEWAY_RATE_LIMIT_POR_SEGUNDO:-20}
+      GATEWAY_RATE_LIMIT_RAJADA: ${GATEWAY_RATE_LIMIT_RAJADA:-40}
+    ports:
+      - "8080:8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      evento-assento-service:
+        condition: service_healthy
+      reserva-service:
         condition: service_healthy
 
 volumes:

@@ -20,7 +20,24 @@
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": false,
       "redirectUris": [],
-      "webOrigins": []
+      "webOrigins": [],
+      "protocolMappers": [
+        {
+          "name": "id_usuario",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "id_usuario",
+            "claim.name": "id_usuario",
+            "jsonType.label": "long",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -31,6 +48,7 @@
       "firstName": "Usuário",
       "lastName": "Teste",
       "email": "usuario.teste@example.test",
+      "attributes": { "id_usuario": ["1"] },
       "credentials": [
         { "type": "password", "value": "usuario123", "temporary": false }
       ],
@@ -43,6 +61,7 @@
       "firstName": "Gestor",
       "lastName": "Teste",
       "email": "gestor.teste@example.test",
+      "attributes": { "id_usuario": ["2"] },
       "credentials": [
         { "type": "password", "value": "gestor123", "temporary": false }
       ],
