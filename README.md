@@ -170,6 +170,9 @@ O Keycloak importa o arquivo na inicialização. Se o volume `keycloak_data` já
 
 ---
 
+## Apresentação (Entrega 2)
+- [Slides da Apresentação (PDF)](./docs/slides/TicketFlow.pdf)
+
 ## Declaração Obrigatória: Ferramentas de IA utilizadas
 
 Esta seção compila as declarações de uso de IA feitas nas descrições dos Pull Requests que as trazem.
