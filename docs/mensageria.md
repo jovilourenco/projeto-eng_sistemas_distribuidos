@@ -16,7 +16,7 @@ O **tipo da mensagem é a routing key**. Todas as mensagens são JSON (`content-
 
 ## Comandos (Reservas → Eventos e Assentos)
 
-Publicados no exchange `ticketflow.assento`. Cada comando vale para **todos os assentos de uma compra (de 1 a 4)**, com a regra do tudo ou nada (ADR-004): ou todos os assentos mudam de status, ou nenhum muda.
+Publicados no exchange `ticketflow.assento`. Cada comando vale para **todos os assentos de uma compra (de 1 a 4)**, com a regra do tudo ou nada (ADR-006): ou todos os assentos mudam de status, ou nenhum muda.
 
 | Routing key | Transição | Respostas possíveis |
 | :--- | :--- | :--- |

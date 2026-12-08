@@ -10,7 +10,7 @@ import br.engsistemasdistribuidos.reserva.model.MotivoCancelamento;
 import br.engsistemasdistribuidos.reserva.model.StatusIngresso;
 import br.engsistemasdistribuidos.reserva.model.StatusReserva;
 
-// Tradução do estado da SAGA para o que o cliente e o kit de avaliação enxergam (ADR-002 e ADR-004).
+// Tradução do estado da SAGA para o que o cliente e o kit de avaliação enxergam (ADR-002 e ADR-006).
 class StatusReservaTests {
 
     @Test

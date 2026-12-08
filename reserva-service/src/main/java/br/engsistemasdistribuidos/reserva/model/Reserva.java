@@ -18,7 +18,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
 /**
- * Compra de 1 a 4 assentos (ADR-004) e estado da SAGA que a coordena (ADR-002).
+ * Compra de 1 a 4 assentos (ADR-006) e estado da SAGA que a coordena (ADR-002).
  * idEvento e idUsuario são referências lógicas a dados de outros serviços (sem FK).
  * O id é derivado do usuário + Idempotency-Key, não gerado pelo banco.
  */
