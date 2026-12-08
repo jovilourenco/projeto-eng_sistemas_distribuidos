@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.containers.RabbitMQContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
@@ -39,7 +40,7 @@ import org.testcontainers.utility.DockerImageName;
 import com.jayway.jsonpath.JsonPath;
 
 /**
- * Testes de integração das rotas /reservas e /ingressos: aplicação completa + PostgreSQL e Redis reais
+ * Testes de integração das rotas /reservas e /ingressos: aplicação completa + PostgreSQL, Redis e RabbitMQ reais
  * (Testcontainers). Requer o Docker em execução. Cada teste usa assentos, usuários e chaves próprios,
  * então os testes não dependem uns dos outros.
  */
@@ -61,6 +62,11 @@ class ReservaIntegrationTest {
     @Container
     @ServiceConnection(name = "redis")
     static GenericContainer<?> redis = new GenericContainer<>(DockerImageName.parse("redis:7")).withExposedPorts(6379);
+
+    // O relay do Outbox publica os comandos gravados pelas rotas (ADR-001).
+    @Container
+    @ServiceConnection
+    static RabbitMQContainer rabbitmq = new RabbitMQContainer("rabbitmq:3-management");
 
     @Autowired
     private MockMvc mockMvc;
