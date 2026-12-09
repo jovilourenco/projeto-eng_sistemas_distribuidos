@@ -71,7 +71,7 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     container_name: ticketflow_keycloak
-    command: start-dev
+    command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
@@ -79,6 +79,7 @@ services:
       - "8180:8080"   # 8180 no seu computador; 8080 fica reservada para o API Gateway
     volumes:
       - keycloak_data:/opt/keycloak/data
+      - ./keycloak/realm-ticketflow.json:/opt/keycloak/data/import/realm-ticketflow.json:ro
 
   # 5 a 7. Serviços da aplicação
   # Plano de portas: Gateway 8080 (futuro), Eventos 8081, Pagamentos 8082, Reservas 8083, Keycloak 8180.

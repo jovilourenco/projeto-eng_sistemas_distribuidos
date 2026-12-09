@@ -158,7 +158,32 @@ O [pipeline de CI](.github/workflows/ci.yml) executa build, testes e análise no
 
 Abra os Pull Requests para a branch `dev`. **Todo PR deve trazer uma linha dizendo se usou IA e para quê**, inclusive quando a resposta for "não usei". Essas linhas alimentam a declaração abaixo.
 
+### Keycloak local
+
+O Docker Compose importa `keycloak/realm-ticketflow.json`, que configura o realm `ticketflow`, o cliente `ticketflow-api`, os papéis `USUARIO` e `GESTOR_EVENTO` e dois usuários de teste. Use `curl` ou Postman para solicitar um token no endpoint `http://localhost:8081/realms/ticketflow/protocol/openid-connect/token`.
+
+No Postman, selecione `POST` e `Body > x-www-form-urlencoded`. Envie `grant_type=password`, `client_id=ticketflow-api`, `client_secret=ticketflow-dev-secret`, `username=usuario.teste` e `password=usuario123`.
+
+Com `curl`:
+
+```bash
+curl -X POST http://localhost:8081/realms/ticketflow/protocol/openid-connect/token \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -d 'grant_type=password' \
+  -d 'client_id=ticketflow-api' \
+  -d 'client_secret=ticketflow-dev-secret' \
+  -d 'username=usuario.teste' \
+  -d 'password=usuario123'
+```
+
+Para testar `GESTOR_EVENTO`, use `gestor.teste` / `gestor123`. As credenciais e o segredo são fictícios e apenas para desenvolvimento local.
+
+O Keycloak importa o arquivo na inicialização. Se o volume `keycloak_data` já contiver o realm `ticketflow`, edições no JSON não serão reaplicadas automaticamente. Em desenvolvimento local, para recriar os dados do Keycloak a partir do arquivo atualizado, remova o volume (`docker compose down -v`) e suba o Compose novamente.
+
 ---
+
+## Apresentação (Entrega 2)
+- [Slides da Apresentação (PDF)](./docs/slides/TicketFlow.pdf)
 
 ## Declaração Obrigatória: Ferramentas de IA utilizadas
 
@@ -168,10 +193,12 @@ Esta seção compila as declarações de uso de IA feitas nas descrições dos P
   * Claude;
   * Claude Code (Anthropic);
   * Codex, da OpenAI, com o modelo GPT-6 Sol utilizado na estilização visual dos diagramas;
+  * Codex, da OpenAI, na configuração do realm Keycloak da issue;
   * DeepSeek.
 
 * **Em quais partes do trabalho a IA atuou:** a IA foi utilizada para:
   * alterar o compose com o Keycloak, adicionar os healthchecks e depurar o conflito de porta;
+  * configurar o realm `ticketflow`, seus papéis e usuários de teste, importá-lo pelo Docker Compose e documentar testes com `curl` e Postman;
   * diagnosticar o erro de build e sugerir e orientar a correção;
   * estruturar migração, entidade, camadas e testes;
   * leitura e síntese dos materiais do repositório, criação dos arquivos draw.io e exportação dos PNGs, atualização das referências no README, revisão da descrição do PR e integração com o GitHub para criar o PR, que foi posteriormente revisado;
@@ -187,9 +214,11 @@ Esta seção compila as declarações de uso de IA feitas nas descrições dos P
   * foi orientada a manter o tom técnico de sistemas distribuídos, garantindo tabelas precisas e sem a invenção de informações;
   * escrever os ADRs como documentos anteriores à implementação, sem justificar escolhas pelo código existente e sem referências bibliográficas (a referência são os slides da disciplina); cada decisão foi escolhida pela autora;
   * seguir os ADRs 001 a 003 e o padrão de código existente no serviço, com a regra "simples, mas seguro", e limitar o escopo ao texto da issue, separando o que não é necessário para a Entrega 2.
+  * seguir os critérios da issue #65 para configurar o realm, o cliente, os papéis, os usuários de teste e as instruções para obter tokens;
 
 * **Avaliação do uso da IA:**
   * os arquivos draw.io foram validados como XML, os PNGs foram abertos e inspecionados visualmente, e `git diff --check` não apontou problemas de formatação;
   * a lógica, as conexões, os nomes e as inferências dos diagramas foram revisados à luz do PDF da proposta; foram corrigidos pontos que o modelo havia interpretado de forma inadequada e foi conferida a representação das decisões arquiteturais no nível 2;
   * as decisões e as correções apontadas pelos avaliadores foram lidas e validadas pela autora antes da abertura do PR;
   * o código foi testado e revisado antes da abertura do PR; os revisores não encontraram erros de correção, e os ajustes aplicados foram de robustez (fila de mensagens mortas, fuso horário de `reservado_em`) e de simplificação.
+  * o usuário validou a importação do realm, obteve um token com `curl` e confirmou nele o papel `USUARIO`.
