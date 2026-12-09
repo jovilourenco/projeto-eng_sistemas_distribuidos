@@ -17,6 +17,11 @@ public record ResultadoPagamento(
                 "Pagamento recusado pelo provedor.");
     }
 
+    public static ResultadoPagamento anulada(UUID idPagamento, String chaveIdempotencia) {
+        return new ResultadoPagamento(StatusResultadoPagamento.ANULADA, idPagamento, chaveIdempotencia,
+                "Tentativa de pagamento anulada.");
+    }
+
     public static ResultadoPagamento indisponivel(String chaveIdempotencia, String mensagem) {
         return new ResultadoPagamento(StatusResultadoPagamento.INDISPONIVEL, null, chaveIdempotencia, mensagem);
     }

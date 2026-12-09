@@ -65,9 +65,46 @@ public class PagamentoClientImpl implements PagamentoClient {
                         return ResultadoPagamento.recusado(idPagamento, chaveIdempotencia);
                     }
 
+                    if (status.isSameCodeAs(HttpStatus.CONFLICT)) {
+                        PagamentoClientResponse payload = response.bodyTo(PagamentoClientResponse.class);
+                        UUID idPagamento = payload != null ? payload.id() : null;
+                        return ResultadoPagamento.anulada(idPagamento, chaveIdempotencia);
+                    }
+
                     throw new IllegalStateException(
                             "Resposta inesperada do serviço de pagamentos: HTTP " + status.value()
                     );
+                });
+    }
+
+    @Override
+    @CircuitBreaker(name = "pagamentoClient", fallbackMethod = "resolverIndisponivelFallback")
+    public ResultadoPagamento resolver(UUID idCompra, int tentativa) {
+        String chaveIdempotencia = montarChaveIdempotencia(idCompra, tentativa);
+
+        return pagamentoRestClient.post()
+                .uri("/pagamentos/resolver")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new ResolucaoClientRequest(idCompra, tentativa))
+                .exchange((request, response) -> {
+                    HttpStatusCode status = response.getStatusCode();
+                    if (!status.isSameCodeAs(HttpStatus.OK)) {
+                        throw new IllegalStateException(
+                                "Falha ao resolver tentativa de pagamento: HTTP " + status.value()
+                        );
+                    }
+                    PagamentoClientResponse payload = response.bodyTo(PagamentoClientResponse.class);
+                    if (payload == null || payload.status() == null) {
+                        throw new IllegalStateException("Resposta vazia ao resolver tentativa de pagamento");
+                    }
+                    return switch (payload.status()) {
+                        case "APROVADO" -> ResultadoPagamento.aprovado(payload.id(), chaveIdempotencia);
+                        case "RECUSADO" -> ResultadoPagamento.recusado(payload.id(), chaveIdempotencia);
+                        case "ANULADA" -> ResultadoPagamento.anulada(payload.id(), chaveIdempotencia);
+                        default -> throw new IllegalStateException(
+                                "Estado de pagamento desconhecido: " + payload.status()
+                        );
+                    };
                 });
     }
 
@@ -87,7 +124,18 @@ public class PagamentoClientImpl implements PagamentoClient {
         );
     }
 
+    public ResultadoPagamento resolverIndisponivelFallback(UUID idCompra, int tentativa, Throwable causa) {
+        String chaveIdempotencia = montarChaveIdempotencia(idCompra, tentativa);
+        log.warn("Fallback acionado ao resolver pagamento {} (motivo: {})", chaveIdempotencia, causa.getMessage());
+        return ResultadoPagamento.indisponivel(
+                chaveIdempotencia,
+                "Serviço de pagamentos temporariamente indisponível para resolução."
+        );
+    }
+
     public static String montarChaveIdempotencia(UUID idCompra, int tentativa) {
         return idCompra + ":" + tentativa;
     }
+
+    private record ResolucaoClientRequest(UUID idCompra, int tentativa) { }
 }

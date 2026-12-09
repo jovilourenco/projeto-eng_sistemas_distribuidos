@@ -121,7 +121,7 @@ services:
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       # Prazo para pagar a reserva. Padrão 9m; o kit de avaliação precisa de 20s.
-      RESERVA_PRAZOPAGAMENTO: ${RESERVA_PRAZO_PAGAMENTO:-9m}
+      RESERVA_PRAZO_PAGAMENTO: ${RESERVA_PRAZO_PAGAMENTO:-9m}
       # Intervalo da rotina de expiração (#53) e do relay do Outbox (#49). Para o kit: PT2S e 1000.
       RESERVA_EXPIRACAO_INTERVALO: ${RESERVA_EXPIRACAO_INTERVALO:-PT30S}
       OUTBOX_RELAY_INTERVALO_MS: ${OUTBOX_RELAY_INTERVALO_MS:-5000}
@@ -140,7 +140,7 @@ services:
       rabbitmq:
         condition: service_healthy
       pagamento-service:
-        condition: service_healthy
+        condition: service_started
 
 volumes:
   postgres_data:
