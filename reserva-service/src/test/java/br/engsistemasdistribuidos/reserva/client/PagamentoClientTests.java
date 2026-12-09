@@ -15,6 +15,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
@@ -71,7 +73,9 @@ class PagamentoClientTests {
     private static int porta;
     private static final AtomicInteger chamadasRecebidas = new AtomicInteger(0);
     private static final AtomicReference<String> ultimaChaveRecebida = new AtomicReference<>();
+    private static final AtomicReference<String> ultimoCorpoResolucao = new AtomicReference<>();
     private static volatile int statusSimulado = 200;
+    private static volatile String statusTextoResolucao = "ANULADA";
     private static volatile long atrasoSimuladoMs = 0;
 
     @Autowired
@@ -85,6 +89,7 @@ class PagamentoClientTests {
         server = HttpServer.create(new InetSocketAddress(0), 0);
         porta = server.getAddress().getPort();
         server.createContext("/pagamentos", PagamentoClientTests::tratarRequisicao);
+        server.createContext("/pagamentos/resolver", PagamentoClientTests::tratarResolucao);
         server.start();
     }
 
@@ -104,7 +109,9 @@ class PagamentoClientTests {
     void resetarEstado() {
         chamadasRecebidas.set(0);
         ultimaChaveRecebida.set(null);
+        ultimoCorpoResolucao.set(null);
         statusSimulado = 200;
+        statusTextoResolucao = "ANULADA";
         atrasoSimuladoMs = 0;
         circuitBreakerRegistry.circuitBreaker("pagamentoClient").reset();
     }
@@ -122,15 +129,36 @@ class PagamentoClientTests {
         }
 
         UUID idPagamento = UUID.randomUUID();
-        String statusTexto = statusSimulado == 200 ? "APROVADO" : "RECUSADO";
+        String statusTexto = switch (statusSimulado) {
+            case 200 -> "APROVADO";
+            case 402 -> "RECUSADO";
+            case 409 -> "ANULADA";
+            default -> "ERRO";
+        };
         String json = String.format(
                 "{\"id\":\"%s\",\"status\":\"%s\",\"chaveIdempotencia\":\"%s\"}",
                 idPagamento, statusTexto, ultimaChaveRecebida.get()
         );
-        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        enviarJson(exchange, statusSimulado, json);
+    }
 
+    private static void tratarResolucao(HttpExchange exchange) throws IOException {
+        chamadasRecebidas.incrementAndGet();
+        String corpo = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        ultimoCorpoResolucao.set(corpo);
+
+        UUID idPagamento = UUID.randomUUID();
+        String json = String.format(
+                "{\"id\":\"%s\",\"status\":\"%s\"}",
+                idPagamento, statusTextoResolucao
+        );
+        enviarJson(exchange, statusSimulado, json);
+    }
+
+    private static void enviarJson(HttpExchange exchange, int statusHttp, String json) throws IOException {
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
-        exchange.sendResponseHeaders(statusSimulado, bytes.length);
+        exchange.sendResponseHeaders(statusHttp, bytes.length);
         try (OutputStream os = exchange.getResponseBody()) {
             os.write(bytes);
         }
@@ -169,6 +197,25 @@ class PagamentoClientTests {
     }
 
     @Test
+    void deveTratarConflito409ComoAnuladaSemAbrirCircuito() {
+        statusSimulado = 409;
+        var idCompra = UUID.randomUUID();
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker("pagamentoClient");
+
+        for (int tentativa = 1; tentativa <= 5; tentativa++) {
+            var resultado = pagamentoClient.cobrar(
+                    idCompra, tentativa, new BigDecimal("150.00"), MetodoPagamento.PIX, SimulacaoPagamento.APROVAR
+            );
+            assertThat(resultado.status()).isEqualTo(StatusResultadoPagamento.ANULADA);
+            assertThat(resultado.idPagamento()).isNotNull();
+            assertThat(resultado.chaveIdempotencia()).isEqualTo(idCompra + ":" + tentativa);
+        }
+
+        assertThat(chamadasRecebidas.get()).isEqualTo(5);
+        assertThat(cb.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+    }
+
+    @Test
     void deveAguardarPagamentoLentoDentroDoTimeoutEAprovar() {
         statusSimulado = 200;
         atrasoSimuladoMs = 400;
@@ -183,6 +230,47 @@ class PagamentoClientTests {
         assertThat(resultado.status()).isEqualTo(StatusResultadoPagamento.APROVADO);
         assertThat(duracao).isGreaterThanOrEqualTo(350L);
         assertThat(chamadasRecebidas.get()).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "APROVADO,APROVADO",
+            "RECUSADO,RECUSADO",
+            "ANULADA,ANULADA"
+    })
+    void deveResolverTentativaDePagamentoComSucesso(String statusServidor, StatusResultadoPagamento esperado) {
+        statusSimulado = 200;
+        statusTextoResolucao = statusServidor;
+        var idCompra = UUID.randomUUID();
+
+        var resultado = pagamentoClient.resolver(idCompra, 3);
+
+        assertThat(resultado.status()).isEqualTo(esperado);
+        assertThat(resultado.idPagamento()).isNotNull();
+        assertThat(resultado.chaveIdempotencia()).isEqualTo(idCompra + ":3");
+        assertThat(ultimoCorpoResolucao.get()).contains(idCompra.toString(), "\"tentativa\":3");
+        assertThat(chamadasRecebidas.get()).isEqualTo(1);
+    }
+
+    @Test
+    void deveAbrirCircuitoQuandoResolverIndisponivelEAcionarFallback() {
+        statusSimulado = 503;
+        var idCompra = UUID.randomUUID();
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker("pagamentoClient");
+
+        for (int tentativa = 1; tentativa <= 4; tentativa++) {
+            var resultado = pagamentoClient.resolver(idCompra, tentativa);
+            assertThat(resultado.status()).isEqualTo(StatusResultadoPagamento.INDISPONIVEL);
+            assertThat(resultado.chaveIdempotencia()).isEqualTo(idCompra + ":" + tentativa);
+        }
+
+        assertThat(cb.getState()).isEqualTo(CircuitBreaker.State.OPEN);
+        int chamadasAntesDoBloqueio = chamadasRecebidas.get();
+
+        var resultadoBloqueado = pagamentoClient.resolver(idCompra, 5);
+
+        assertThat(resultadoBloqueado.status()).isEqualTo(StatusResultadoPagamento.INDISPONIVEL);
+        assertThat(chamadasRecebidas.get()).isEqualTo(chamadasAntesDoBloqueio);
     }
 
     @Test

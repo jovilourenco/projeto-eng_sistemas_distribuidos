@@ -15,4 +15,6 @@ public interface PagamentoClient {
             MetodoPagamento metodo,
             SimulacaoPagamento simulacao
     );
+
+    ResultadoPagamento resolver(UUID idCompra, int tentativa);
 }
