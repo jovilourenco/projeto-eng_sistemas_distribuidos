@@ -19,7 +19,7 @@ import br.engsistemasdistribuidos.reserva.seguranca.UsuarioAutenticado;
 import br.engsistemasdistribuidos.reserva.service.ReservaApiService;
 
 /**
- * Compra de 1 a 4 assentos, no formato do contrato do kit de avaliação (ADR-004). A disputa por assentos é
+ * Compra de 1 a 4 assentos, no formato do contrato do kit de avaliação (ADR-006). A disputa por assentos é
  * respondida na hora (409) pela trava do Redis; o restante da compra segue pela SAGA (ADR-002), e o cliente
  * acompanha o andamento pelo GET.
  */

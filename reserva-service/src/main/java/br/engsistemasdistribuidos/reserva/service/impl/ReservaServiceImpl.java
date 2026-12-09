@@ -64,7 +64,7 @@ public class ReservaServiceImpl implements ReservaService {
 
 
     /*
-     * Trava todos os assentos de uma vez, ou nenhum (ADR-003 e ADR-004). O script roda de forma atômica no Redis:
+     * Trava todos os assentos de uma vez, ou nenhum (ADR-003 e ADR-006). O script roda de forma atômica no Redis:
      * nenhuma outra requisição observa os assentos "meio travados", então não há ordem de travamento a respeitar
      * nem travas parciais a desfazer. Uma trava que já é desta mesma compra conta como livre.
      *   0: algum assento está travado por outra compra; nada é alterado.
