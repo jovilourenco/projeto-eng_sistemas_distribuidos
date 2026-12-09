@@ -38,4 +38,10 @@ public interface ReservaService {
      * se o cancelamento com esta chave já foi aplicado. 409 se o estado não permitir o cancelamento.
      */
     Reserva cancelarReserva(Reserva reserva, String chaveIdempotencia);
+
+    /**
+     * Expira as compras sem pagamento em curso cujo prazo venceu (ADR-002, item 7): cada uma vai para COMPENSANDO,
+     * com o motivo PRAZO_VENCIDO, e o comando assento.liberar sai pelo Outbox. Devolve quantas foram expiradas.
+     */
+    int expirarReservasVencidas();
 }

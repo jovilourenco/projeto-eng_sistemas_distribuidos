@@ -19,6 +19,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -37,10 +38,14 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import br.engsistemasdistribuidos.reserva.model.EstadoReserva;
 import br.engsistemasdistribuidos.reserva.model.Ingresso;
 import br.engsistemasdistribuidos.reserva.model.MetodoPagamento;
+import br.engsistemasdistribuidos.reserva.model.ChavePagamento;
+import br.engsistemasdistribuidos.reserva.model.MotivoCancelamento;
+import br.engsistemasdistribuidos.reserva.model.OutboxEvent;
 import br.engsistemasdistribuidos.reserva.model.Reserva;
 import br.engsistemasdistribuidos.reserva.model.SimulacaoPagamento;
 import br.engsistemasdistribuidos.reserva.model.TipoIngresso;
 import br.engsistemasdistribuidos.reserva.repository.ChaveIdempotenciaRepository;
+import br.engsistemasdistribuidos.reserva.repository.ChavePagamentoRepository;
 import br.engsistemasdistribuidos.reserva.repository.OutboxEventRepository;
 import br.engsistemasdistribuidos.reserva.repository.ReservaRepository;
 import br.engsistemasdistribuidos.reserva.service.ReservaService;
@@ -73,6 +78,9 @@ class ReservaServiceImplTests {
     private ChaveIdempotenciaRepository chaveRepository;
 
     @Mock
+    private ChavePagamentoRepository chavePagamentoRepository;
+
+    @Mock
     private TransactionTemplate transactionTemplate;
 
     private ReservaServiceImpl service;
@@ -81,7 +89,8 @@ class ReservaServiceImplTests {
     void setUp() {
         // Construção manual: o prazo (Duration) não pode ser injetado pelo @InjectMocks.
         service = new ReservaServiceImpl(redisTemplate, reservaRepository, outboxRepository, chaveRepository,
-                transactionTemplate, new ObjectMapper().registerModule(new JavaTimeModule()), PRAZO);
+                chavePagamentoRepository, transactionTemplate,
+                new ObjectMapper().registerModule(new JavaTimeModule()), PRAZO);
     }
 
     // O TransactionTemplate simulado só executa o bloco, sem transação de verdade.
@@ -285,6 +294,21 @@ class ReservaServiceImplTests {
     }
 
     @Test
+    void pagar_chaveJaUsadaSemCobranca_naoRegistraNovoPedido() {
+        Reserva reserva = reservaGravada();
+        reserva.setEstado(EstadoReserva.AGUARDANDO_PAGAMENTO);
+        when(chavePagamentoRepository.findByIdReservaAndChave(ID_COMPRA, "p-1"))
+                .thenReturn(Optional.of(new ChavePagamento(ID_COMPRA, "p-1", hashPix())));
+
+        Reserva resultado = service.solicitarPagamento(reserva, "p-1", MetodoPagamento.PIX,
+                SimulacaoPagamento.APROVAR);
+
+        assertThat(resultado).isSameAs(reserva);
+        assertThat(resultado.isPagamentoSolicitado()).isFalse();
+        verify(reservaRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void cancelar_alteradaAoMesmoTempoPorOutraOperacao_retorna409() {
         Reserva reserva = reservaGravada();
         executarTransacoes();
@@ -294,6 +318,82 @@ class ReservaServiceImplTests {
         assertThatThrownBy(() -> service.cancelarReserva(reserva, "c-1"))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
+    // ------------------------------------------------------------------ expiração (issue #53)
+
+    private static Reserva reservaVencida(UUID id, EstadoReserva estado) {
+        Reserva reserva = new Reserva();
+        reserva.setId(id);
+        reserva.setIdEvento(1);
+        reserva.setIdUsuario(USUARIO);
+        reserva.setEstado(estado);
+        reserva.setDataReserva(LocalDateTime.now().minusMinutes(20));
+        reserva.setDataExpiracao(LocalDateTime.now().minusSeconds(1));
+        return reserva;
+    }
+
+    private void candidatas(Reserva... reservas) {
+        when(reservaRepository.findTop100ByEstadoInAndDataExpiracaoLessThanEqualOrderByDataExpiracaoAsc(any(), any()))
+                .thenReturn(List.of(reservas));
+    }
+
+    @Test
+    void expirar_compraVencida_vaiParaCompensandoComPrazoVencidoEGravaALiberacaoNoOutbox() {
+        UUID id = UUID.randomUUID();
+        Reserva vencida = reservaVencida(id, EstadoReserva.AGUARDANDO_PAGAMENTO);
+        candidatas(vencida);
+        executarTransacoes();
+        when(reservaRepository.findComIngressosById(id)).thenReturn(Optional.of(vencida));
+        when(reservaRepository.saveAndFlush(vencida)).thenReturn(vencida);
+
+        assertThat(service.expirarReservasVencidas()).isEqualTo(1);
+
+        assertThat(vencida.getEstado()).isEqualTo(EstadoReserva.COMPENSANDO);
+        assertThat(vencida.getMotivoCancelamento()).isEqualTo(MotivoCancelamento.PRAZO_VENCIDO);
+        ArgumentCaptor<OutboxEvent> evento = ArgumentCaptor.forClass(OutboxEvent.class);
+        verify(outboxRepository).save(evento.capture());
+        assertThat(evento.getValue().getTipoEvento()).isEqualTo("assento.liberar");
+        assertThat(evento.getValue().getAgregadoId()).isEqualTo(id.toString());
+    }
+
+    @Test
+    void expirar_compraQueMudouDesdeAConsulta_naoExpira() {
+        // Entre a consulta e a transação, uma compra pode ter sido apagada ou ter entrado em pagamento.
+        UUID sumida = UUID.randomUUID();
+        UUID emPagamento = UUID.randomUUID();
+        candidatas(reservaVencida(sumida, EstadoReserva.INICIADA),
+                reservaVencida(emPagamento, EstadoReserva.INICIADA));
+        executarTransacoes();
+        when(reservaRepository.findComIngressosById(sumida)).thenReturn(Optional.empty());
+        when(reservaRepository.findComIngressosById(emPagamento))
+                .thenReturn(Optional.of(reservaVencida(emPagamento, EstadoReserva.PROCESSANDO_PAGAMENTO)));
+
+        assertThat(service.expirarReservasVencidas()).isZero();
+
+        verify(reservaRepository, never()).saveAndFlush(any(Reserva.class));
+        verify(outboxRepository, never()).save(any(OutboxEvent.class));
+    }
+
+    @Test
+    void expirar_falhaEmUmaCompra_naoImpedeAsDemais() {
+        UUID conflito = UUID.randomUUID();
+        UUID falha = UUID.randomUUID();
+        UUID boa = UUID.randomUUID();
+        Reserva vencida = reservaVencida(boa, EstadoReserva.INICIADA);
+        candidatas(reservaVencida(conflito, EstadoReserva.INICIADA), reservaVencida(falha, EstadoReserva.INICIADA),
+                vencida);
+        when(transactionTemplate.execute(any()))
+                // Usuário pagou ou cancelou ao mesmo tempo (@Version): ignorada, a próxima execução reavalia.
+                .thenThrow(new ObjectOptimisticLockingFailureException(Reserva.class, conflito))
+                .thenThrow(new IllegalStateException("falha qualquer"))
+                .thenAnswer(invocation -> ((TransactionCallback<Object>) invocation.getArgument(0)).doInTransaction(null));
+        when(reservaRepository.findComIngressosById(boa)).thenReturn(Optional.of(vencida));
+        when(reservaRepository.saveAndFlush(vencida)).thenReturn(vencida);
+
+        assertThat(service.expirarReservasVencidas()).isEqualTo(1);
+
+        assertThat(vencida.getEstado()).isEqualTo(EstadoReserva.COMPENSANDO);
     }
 
     private static String hashPix() {

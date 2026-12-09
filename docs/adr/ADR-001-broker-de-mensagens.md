@@ -1,6 +1,6 @@
 # ADR-001: Broker de mensagens
 
-- **Status:** Pendente
+- **Status:** Aceito
 - **Data:** 2026-11-02
 - **Issue:** #17
 

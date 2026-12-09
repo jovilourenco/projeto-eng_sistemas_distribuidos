@@ -1,6 +1,7 @@
 package br.engsistemasdistribuidos.pagamento.controller;
 
 import br.engsistemasdistribuidos.pagamento.dto.request.PagamentoRequest;
+import br.engsistemasdistribuidos.pagamento.dto.request.ResolucaoPagamentoRequest;
 import br.engsistemasdistribuidos.pagamento.dto.response.PagamentoResponse;
 import br.engsistemasdistribuidos.pagamento.mapper.PagamentoMapper;
 import br.engsistemasdistribuidos.pagamento.model.Pagamento;
@@ -36,10 +37,22 @@ public class PagamentoController {
         );
 
         PagamentoResponse response = pagamentoMapper.toResponse(pagamento);
-        HttpStatus statusHttp = "APROVADO".equals(pagamento.getStatus())
-                ? HttpStatus.OK
-                : HttpStatus.PAYMENT_REQUIRED;
+        // Uma cobrança que chegou após a resolução recebe o estado ANULADA já gravado.
+        // O 409 distingue esse caso de uma recusa de pagamento (402) para o orquestrador.
+        HttpStatus statusHttp = switch (pagamento.getStatus()) {
+            case "APROVADO" -> HttpStatus.OK;
+            case "RECUSADO" -> HttpStatus.PAYMENT_REQUIRED;
+            case "ANULADA" -> HttpStatus.CONFLICT;
+            default -> throw new IllegalStateException("Estado de pagamento desconhecido: " + pagamento.getStatus());
+        };
 
         return ResponseEntity.status(statusHttp).body(response);
+    }
+
+    @PostMapping("/resolver")
+    public ResponseEntity<PagamentoResponse> resolverPagamento(
+            @Valid @RequestBody ResolucaoPagamentoRequest request) {
+        Pagamento pagamento = pagamentoService.resolverPagamento(request.idCompra(), request.tentativa());
+        return ResponseEntity.ok(pagamentoMapper.toResponse(pagamento));
     }
 }

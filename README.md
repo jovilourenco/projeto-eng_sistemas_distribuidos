@@ -94,9 +94,9 @@ O [índice de ADRs](docs/adr/README.md) traz também o modelo e os próximos ADR
 
 ## Executando o Ambiente Local
 
-**Pré-requisitos:** Docker com Docker Compose, JDK 17 e Maven.
+**Pré-requisitos:** Docker com Docker Compose. Para rodar os serviços fora do Docker ou os testes, também JDK 17 e Maven.
 
-### 1. Infraestrutura
+### 1. Ambiente completo
 
 Crie o arquivo `.env` a partir do modelo e preencha os valores:
 
@@ -104,32 +104,44 @@ Crie o arquivo `.env` a partir do modelo e preencha os valores:
 cp .env.example .env
 ```
 
-Depois, suba PostgreSQL, Redis, RabbitMQ e Keycloak:
+Depois, suba a infraestrutura e os serviços (a primeira vez demora, pois compila cada serviço):
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 docker compose ps
 ```
 
 | Serviço | Endereço no computador |
 | :--- | :--- |
+| Eventos e Assentos | <http://localhost:8081> |
+| Pagamentos | <http://localhost:8082> |
+| Reservas | <http://localhost:8083> |
+| Keycloak | <http://localhost:8180> |
 | PostgreSQL | `localhost:5432` (configurável por `POSTGRES_PORT`) |
 | Redis | `localhost:6379` |
 | RabbitMQ | `localhost:5672`; painel em <http://localhost:15672> |
-| Keycloak | <http://localhost:8081> |
+
+A porta `8080` está reservada para o API Gateway.
+
+Para o kit de avaliação, use um prazo de pagamento curto:
+
+```bash
+RESERVA_PRAZO_PAGAMENTO=20s RESERVA_EXPIRACAO_INTERVALO=PT2S OUTBOX_RELAY_INTERVALO_MS=1000 docker compose up -d
+```
 
 O `init.sql` só é executado quando o volume do PostgreSQL é criado. Para recriar os bancos, use `docker compose down -v`, que **apaga os dados locais**, e suba o ambiente novamente.
 
-### 2. Serviços
+### 2. Um serviço fora do Docker
 
-Todos os serviços e o Keycloak usam a porta `8081` por padrão. Por isso, defina uma porta livre com `SERVER_PORT` para cada serviço:
+Suba só a infraestrutura e rode o serviço pelo Maven ou pela IDE:
 
 ```bash
+docker compose up -d postgres redis rabbitmq keycloak
 cd evento-assento-service
-DB_PORT=5432 DB_USER=<usuario> DB_PASSWORD=<senha> SERVER_PORT=8090 mvn spring-boot:run
+DB_PORT=5432 DB_USER=<usuario> DB_PASSWORD=<senha> RABBITMQ_USER=<usuario> RABBITMQ_PASSWORD=<senha> SERVER_PORT=8081 mvn spring-boot:run
 ```
 
-Use os mesmos valores de `DB_USER` e `DB_PASSWORD` do `.env`. Não defina `DB_NAME` nesse comando: cada serviço já aponta para o próprio banco por padrão.
+Use os mesmos valores do `.env` e, em `DB_PORT`, o valor de `POSTGRES_PORT`. Não defina `DB_NAME` nesse comando: cada serviço já aponta para o próprio banco por padrão. Defina `SERVER_PORT` conforme a tabela acima.
 
 ### 3. Testes
 
@@ -146,7 +158,32 @@ O [pipeline de CI](.github/workflows/ci.yml) executa build, testes e análise no
 
 Abra os Pull Requests para a branch `dev`. **Todo PR deve trazer uma linha dizendo se usou IA e para quê**, inclusive quando a resposta for "não usei". Essas linhas alimentam a declaração abaixo.
 
+### Keycloak local
+
+O Docker Compose importa `keycloak/realm-ticketflow.json`, que configura o realm `ticketflow`, o cliente `ticketflow-api`, os papéis `USUARIO` e `GESTOR_EVENTO` e dois usuários de teste. Use `curl` ou Postman para solicitar um token no endpoint `http://localhost:8081/realms/ticketflow/protocol/openid-connect/token`.
+
+No Postman, selecione `POST` e `Body > x-www-form-urlencoded`. Envie `grant_type=password`, `client_id=ticketflow-api`, `client_secret=ticketflow-dev-secret`, `username=usuario.teste` e `password=usuario123`.
+
+Com `curl`:
+
+```bash
+curl -X POST http://localhost:8081/realms/ticketflow/protocol/openid-connect/token \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -d 'grant_type=password' \
+  -d 'client_id=ticketflow-api' \
+  -d 'client_secret=ticketflow-dev-secret' \
+  -d 'username=usuario.teste' \
+  -d 'password=usuario123'
+```
+
+Para testar `GESTOR_EVENTO`, use `gestor.teste` / `gestor123`. As credenciais e o segredo são fictícios e apenas para desenvolvimento local.
+
+O Keycloak importa o arquivo na inicialização. Se o volume `keycloak_data` já contiver o realm `ticketflow`, edições no JSON não serão reaplicadas automaticamente. Em desenvolvimento local, para recriar os dados do Keycloak a partir do arquivo atualizado, remova o volume (`docker compose down -v`) e suba o Compose novamente.
+
 ---
+
+## Apresentação (Entrega 2)
+- [Slides da Apresentação (PDF)](./docs/slides/TicketFlow.pdf)
 
 ## Declaração Obrigatória: Ferramentas de IA utilizadas
 
@@ -156,10 +193,12 @@ Esta seção compila as declarações de uso de IA feitas nas descrições dos P
   * Claude;
   * Claude Code (Anthropic);
   * Codex, da OpenAI, com o modelo GPT-6 Sol utilizado na estilização visual dos diagramas;
+  * Codex, da OpenAI, na configuração do realm Keycloak da issue;
   * DeepSeek.
 
 * **Em quais partes do trabalho a IA atuou:** a IA foi utilizada para:
   * alterar o compose com o Keycloak, adicionar os healthchecks e depurar o conflito de porta;
+  * configurar o realm `ticketflow`, seus papéis e usuários de teste, importá-lo pelo Docker Compose e documentar testes com `curl` e Postman;
   * diagnosticar o erro de build e sugerir e orientar a correção;
   * estruturar migração, entidade, camadas e testes;
   * leitura e síntese dos materiais do repositório, criação dos arquivos draw.io e exportação dos PNGs, atualização das referências no README, revisão da descrição do PR e integração com o GitHub para criar o PR, que foi posteriormente revisado;
@@ -175,9 +214,11 @@ Esta seção compila as declarações de uso de IA feitas nas descrições dos P
   * foi orientada a manter o tom técnico de sistemas distribuídos, garantindo tabelas precisas e sem a invenção de informações;
   * escrever os ADRs como documentos anteriores à implementação, sem justificar escolhas pelo código existente e sem referências bibliográficas (a referência são os slides da disciplina); cada decisão foi escolhida pela autora;
   * seguir os ADRs 001 a 003 e o padrão de código existente no serviço, com a regra "simples, mas seguro", e limitar o escopo ao texto da issue, separando o que não é necessário para a Entrega 2.
+  * seguir os critérios da issue #65 para configurar o realm, o cliente, os papéis, os usuários de teste e as instruções para obter tokens;
 
 * **Avaliação do uso da IA:**
   * os arquivos draw.io foram validados como XML, os PNGs foram abertos e inspecionados visualmente, e `git diff --check` não apontou problemas de formatação;
   * a lógica, as conexões, os nomes e as inferências dos diagramas foram revisados à luz do PDF da proposta; foram corrigidos pontos que o modelo havia interpretado de forma inadequada e foi conferida a representação das decisões arquiteturais no nível 2;
   * as decisões e as correções apontadas pelos avaliadores foram lidas e validadas pela autora antes da abertura do PR;
   * o código foi testado e revisado antes da abertura do PR; os revisores não encontraram erros de correção, e os ajustes aplicados foram de robustez (fila de mensagens mortas, fuso horário de `reservado_em`) e de simplificação.
+  * o usuário validou a importação do realm, obteve um token com `curl` e confirmou nele o papel `USUARIO`.

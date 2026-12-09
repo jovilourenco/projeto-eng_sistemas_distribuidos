@@ -1,0 +1,52 @@
+{
+  "realm": "ticketflow",
+  "enabled": true,
+  "displayName": "TicketFlow",
+  "roles": {
+    "realm": [
+      { "name": "USUARIO", "description": "Usuário da plataforma" },
+      { "name": "GESTOR_EVENTO", "description": "Gestor de eventos" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ticketflow-api",
+      "name": "TicketFlow API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "ticketflow-dev-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [],
+      "webOrigins": []
+    }
+  ],
+  "users": [
+    {
+      "username": "usuario.teste",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Usuário",
+      "lastName": "Teste",
+      "email": "usuario.teste@example.test",
+      "credentials": [
+        { "type": "password", "value": "usuario123", "temporary": false }
+      ],
+      "realmRoles": ["USUARIO"]
+    },
+    {
+      "username": "gestor.teste",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Gestor",
+      "lastName": "Teste",
+      "email": "gestor.teste@example.test",
+      "credentials": [
+        { "type": "password", "value": "gestor123", "temporary": false }
+      ],
+      "realmRoles": ["GESTOR_EVENTO"]
+    }
+  ]
+}

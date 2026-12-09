@@ -1,6 +1,6 @@
 # ADR-002: Coordenação da SAGA de compra
 
-- **Status:** Pendente
+- **Status:** Aceito
 - **Data:** 2026-11-02
 - **Issue:** #17
 
