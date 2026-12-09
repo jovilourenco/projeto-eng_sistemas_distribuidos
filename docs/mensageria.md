@@ -46,6 +46,17 @@ Um comando sem os campos obrigatórios, com mais de 4 assentos ou com assento re
 
 Os assentos são alterados em ordem crescente de id, numa única transação. Duas compras que disputam assentos em comum travam as linhas na mesma ordem, e por isso uma espera a outra, sem deadlock.
 
+### Publicação pelo Outbox
+
+O Serviço de Reservas não publica os comandos direto: grava cada um na tabela `reserva.outbox_event`, na mesma transação da compra (Transactional Outbox, ADR-001). O `OutboxRelayScheduler` lê os eventos pendentes, do mais antigo para o mais novo, e os publica no exchange `ticketflow.assento`:
+
+- `tipo_evento` é a routing key, e `payload` é o corpo, enviado como bytes UTF-8 com `content-type: application/json` e modo de entrega persistente. O `messageId` da mensagem é o id do evento no Outbox, igual em todos os reenvios.
+- O relay usa *publisher confirms* e `mandatory`: o evento só é marcado como processado se o broker confirmar o recebimento (ack) **e** a mensagem tiver sido roteada para uma fila. Nack, mensagem devolvida, broker inacessível ou confirmação que não chega no prazo deixam o evento pendente.
+- No primeiro evento sem confirmação, o ciclo para; esse evento e os seguintes são reenviados no próximo ciclo, na mesma ordem. Assim um `assento.liberar` não passa na frente do `assento.reservar` da mesma compra.
+- Se o serviço cair entre a confirmação e a gravação da flag, o comando é publicado de novo. Como os comandos são idempotentes, a repetição é segura.
+- O Serviço de Reservas declara a mesma topologia de comandos (exchange, fila, DLX e DLQ, com os mesmos parâmetros), para que um comando publicado antes de o Serviço de Eventos e Assentos subir não fique sem fila.
+- Configuração em `application.yml`: `outbox.relay.intervalo-ms` (padrão 5000), `outbox.relay.lote` (100 eventos por ciclo) e `outbox.relay.timeout-confirmacao-ms` (5000).
+
 ## Respostas (Eventos e Assentos → Reservas)
 
 Publicadas no exchange `ticketflow.reserva`, com a routing key igual ao campo `tipo`. Para receber todas, o Serviço de Reservas liga a sua fila com o padrão `assento.#`. `idAssentos` repete os assentos do comando, na mesma ordem.

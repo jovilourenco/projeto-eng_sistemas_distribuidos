@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -13,6 +14,7 @@ import br.engsistemasdistribuidos.reserva.dto.request.PagamentoRequest;
 import br.engsistemasdistribuidos.reserva.dto.request.ReservaRequest;
 import br.engsistemasdistribuidos.reserva.dto.response.ReservaResponse;
 import br.engsistemasdistribuidos.reserva.model.Reserva;
+import br.engsistemasdistribuidos.reserva.model.EstadoReserva;
 import br.engsistemasdistribuidos.reserva.model.TipoIngresso;
 import br.engsistemasdistribuidos.reserva.repository.ReservaRepository;
 import br.engsistemasdistribuidos.reserva.seguranca.UsuarioAutenticado;
@@ -28,10 +30,14 @@ public class ReservaApiServiceImpl implements ReservaApiService {
 
     private final ReservaRepository repository;
     private final ReservaService reservaService;
+    private final ObjectProvider<PagamentoSagaService> pagamentoSagaProvider;
 
-    public ReservaApiServiceImpl(ReservaRepository repository, ReservaService reservaService) {
+    public ReservaApiServiceImpl(ReservaRepository repository,
+                                 ReservaService reservaService,
+                                 ObjectProvider<PagamentoSagaService> pagamentoSagaProvider) {
         this.repository = repository;
         this.reservaService = reservaService;
+        this.pagamentoSagaProvider = pagamentoSagaProvider;
     }
 
     @Override
@@ -63,8 +69,14 @@ public class ReservaApiServiceImpl implements ReservaApiService {
                     "O método de pagamento é obrigatório (PIX, CARTAO_CREDITO ou BOLETO).");
         }
         Reserva reserva = recuperar(idReserva, usuario);
-        return ReservaResponse.de(
-                reservaService.solicitarPagamento(reserva, chaveIdempotencia, request.metodo(), request.simulacao()));
+        Reserva solicitada = reservaService.solicitarPagamento(reserva, chaveIdempotencia,
+                request.metodo(), request.simulacao());
+        PagamentoSagaService pagamentoSaga = pagamentoSagaProvider.getIfAvailable();
+        if (pagamentoSaga != null && solicitada.getEstado() == EstadoReserva.AGUARDANDO_PAGAMENTO) {
+            pagamentoSaga.executar(idReserva);
+            return ReservaResponse.de(repository.findComIngressosById(idReserva).orElseThrow());
+        }
+        return ReservaResponse.de(solicitada);
     }
 
     @Override

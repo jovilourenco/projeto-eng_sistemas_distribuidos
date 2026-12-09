@@ -17,3 +17,6 @@
 
 # Ignorar variáveis de ambiente originais
 .env
+
+# Planos e especificações locais do Superpowers
+docs/superpowers/

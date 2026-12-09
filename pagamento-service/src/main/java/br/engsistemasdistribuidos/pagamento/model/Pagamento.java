@@ -18,18 +18,20 @@ public class Pagamento {
     @Column(nullable = false)
     private Integer tentativa;
 
-    @Column(nullable = false, precision = 10, scale = 2)
+    // Na resolução ANULADA a tentativa é registrada antes de existir cobrança;
+    // esses dados permanecem ausentes e o banco valida essa combinação pelo status.
+    @Column(precision = 10, scale = 2)
     private BigDecimal valor;
 
     @Column(nullable = false, length = 50)
     private String status;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "metodo_pagamento", nullable = false, length = 50)
+    @Column(name = "metodo_pagamento", length = 50)
     private MetodoPagamento metodoPagamento;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 50)
+    @Column(length = 50)
     private SimulacaoPagamento simulacao;
 
     @Column(name = "chave_idempotencia", nullable = false, unique = true, length = 255)

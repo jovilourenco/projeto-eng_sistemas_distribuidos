@@ -124,6 +124,8 @@ services:
       # Intervalo da rotina de expiração (#53) e do relay do Outbox (#49). Para o kit: PT2S e 1000.
       RESERVA_EXPIRACAO_INTERVALO: ${RESERVA_EXPIRACAO_INTERVALO:-PT30S}
       OUTBOX_RELAY_INTERVALO_MS: ${OUTBOX_RELAY_INTERVALO_MS:-5000}
+      # A SAGA da #50 precisa consumir assento.reservado, assento.vendido e assento.liberado.
+      RESERVA_MENSAGERIA_HABILITADA: "true"
       # Serviço de Pagamentos dentro da rede do Compose (cliente HTTP da #51)
       PAGAMENTO_SERVICE_URL: http://pagamento-service:8082
       SERVER_PORT: 8083
@@ -137,7 +139,8 @@ services:
       rabbitmq:
         condition: service_healthy
       pagamento-service:
-        condition: service_healthy
+        # A #51 não define healthcheck; a prontidão é verificada pela API no teste integrado.
+        condition: service_started
 
 volumes:
   postgres_data:
