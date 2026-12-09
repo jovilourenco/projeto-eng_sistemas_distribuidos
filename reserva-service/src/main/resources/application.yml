@@ -8,6 +8,28 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
 
+  # Broker da SAGA (ADR-001). O relay do Outbox só marca um evento como enviado depois da confirmação
+  # do broker (publisher confirms) e de a mensagem ter sido roteada para uma fila (mandatory + returns).
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:admin}
+    password: ${RABBITMQ_PASSWORD:admin}
+    connection-timeout: 5s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:reserva_db}
     username: ${DB_USER:ticketflow}
@@ -43,9 +65,19 @@ spring:
 # Prazo para pagamento da reserva e validade da trava dos assentos no Redis (ADR-002 e ADR-003).
 reserva:
   prazo-pagamento: 9m
+  mensageria:
+    habilitada: ${RESERVA_MENSAGERIA_HABILITADA:false}
   expiracao:
     # Intervalo da rotina que expira compras vencidas (ISO-8601). 30 s no ADR-002; PT2S nos testes de carga.
     intervalo: PT30S
+
+# Relay do Outbox (OutboxRelayScheduler): intervalo entre ciclos, eventos por ciclo e tempo máximo de espera
+# pela confirmação do broker. Sem confirmação, o evento continua pendente e é reenviado no próximo ciclo.
+outbox:
+  relay:
+    intervalo-ms: 5000
+    lote: 100
+    timeout-confirmacao-ms: 5000
 
 server:
   port: 8083

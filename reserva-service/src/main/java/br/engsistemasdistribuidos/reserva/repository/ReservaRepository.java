@@ -18,6 +18,11 @@ public interface ReservaRepository extends JpaRepository<Reserva, UUID> {
     @EntityGraph(attributePaths = "ingressos")
     Optional<Reserva> findComIngressosById(UUID id);
 
+    List<Reserva> findByEstadoIn(List<EstadoReserva> estados);
+
+    List<Reserva> findByEstadoAndDataTentativaLessThanEqual(EstadoReserva estado,
+                                                             LocalDateTime dataTentativa);
+
     // Compras nos estados informados cujo prazo de pagamento já venceu, as mais antigas primeiro (no máximo 100).
     List<Reserva> findTop100ByEstadoInAndDataExpiracaoLessThanEqualOrderByDataExpiracaoAsc(
             Collection<EstadoReserva> estados, LocalDateTime limite);

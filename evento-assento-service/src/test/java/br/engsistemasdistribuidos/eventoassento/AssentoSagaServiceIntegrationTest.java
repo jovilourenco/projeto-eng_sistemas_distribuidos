@@ -27,7 +27,7 @@ import br.engsistemasdistribuidos.eventoassento.service.AssentoSagaService;
 /**
  * Regras das transições de status da SAGA (ADR-003): cada comando, a idempotência, comandos de outra
  * compra, comandos fora de ordem, a disputa simultânea pelo mesmo assento e o tudo ou nada dos
- * comandos com vários assentos (ADR-004).
+ * comandos com vários assentos (ADR-006).
  * Cada teste cria o próprio evento e assento, então os testes não dependem uns dos outros.
  */
 class AssentoSagaServiceIntegrationTest extends IntegracaoComContainers {
@@ -241,7 +241,7 @@ class AssentoSagaServiceIntegrationTest extends IntegracaoComContainers {
         assertThat(lerAssento(idAssento).get("status")).isEqualTo("DISPONIVEL");
     }
 
-    // ---- Vários assentos: tudo ou nada (ADR-004) ----
+    // ---- Vários assentos: tudo ou nada (ADR-006) ----
 
     @Test
     void reservar_quatroAssentosDisponiveis_reservaTodosEInformaOValorDeCada() {

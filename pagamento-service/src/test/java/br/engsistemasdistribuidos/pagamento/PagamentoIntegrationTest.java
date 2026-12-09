@@ -27,6 +27,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import br.engsistemasdistribuidos.pagamento.dto.request.PagamentoRequest;
+import br.engsistemasdistribuidos.pagamento.dto.request.ResolucaoPagamentoRequest;
 import br.engsistemasdistribuidos.pagamento.dto.response.PagamentoResponse;
 import br.engsistemasdistribuidos.pagamento.model.MetodoPagamento;
 import br.engsistemasdistribuidos.pagamento.model.SimulacaoPagamento;
@@ -141,5 +142,43 @@ class PagamentoIntegrationTest {
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().status()).isEqualTo("APROVADO");
         assertThat(duracao).isGreaterThanOrEqualTo(180L);
+    }
+
+    @Test
+    void resolverAntesDaCobrancaImpedePagamentoPosteriorNaMesmaTentativa() {
+        var idCompra = UUID.randomUUID();
+        var resolucao = new ResolucaoPagamentoRequest(idCompra, 1);
+        var cobranca = new PagamentoRequest(idCompra, 1, new BigDecimal("90.00"),
+                MetodoPagamento.PIX, SimulacaoPagamento.APROVAR);
+
+        var primeira = restTemplate.postForEntity("/pagamentos/resolver", resolucao, PagamentoResponse.class);
+        var repetida = restTemplate.postForEntity("/pagamentos/resolver", resolucao, PagamentoResponse.class);
+        var tardia = restTemplate.postForEntity("/pagamentos", cobranca, PagamentoResponse.class);
+
+        assertThat(primeira.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(primeira.getBody()).isNotNull();
+        assertThat(primeira.getBody().status()).isEqualTo("ANULADA");
+        assertThat(repetida.getBody()).isEqualTo(primeira.getBody());
+        assertThat(tardia.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(tardia.getBody()).isEqualTo(primeira.getBody());
+        assertThat(pagamentoRepository.count()).isEqualTo(1L);
+        assertThat(outboxEventRepository.count()).isZero();
+    }
+
+    @Test
+    void resolverDepoisDaCobrancaDevolveResultadoOriginal() {
+        var idCompra = UUID.randomUUID();
+        var cobranca = new PagamentoRequest(idCompra, 1, new BigDecimal("90.00"),
+                MetodoPagamento.PIX, SimulacaoPagamento.APROVAR);
+
+        var primeira = restTemplate.postForEntity("/pagamentos", cobranca, PagamentoResponse.class);
+        var resolucao = restTemplate.postForEntity("/pagamentos/resolver",
+                new ResolucaoPagamentoRequest(idCompra, 1), PagamentoResponse.class);
+
+        assertThat(primeira.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(resolucao.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(resolucao.getBody()).isEqualTo(primeira.getBody());
+        assertThat(pagamentoRepository.count()).isEqualTo(1L);
+        assertThat(outboxEventRepository.count()).isEqualTo(1L);
     }
 }
