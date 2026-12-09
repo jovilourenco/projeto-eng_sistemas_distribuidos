@@ -139,8 +139,7 @@ services:
       rabbitmq:
         condition: service_healthy
       pagamento-service:
-        # A #51 não define healthcheck; a prontidão é verificada pela API no teste integrado.
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   postgres_data:
