@@ -16,10 +16,12 @@ A cópia do kit entrou sem alterações no commit `f5fbdd2`. Tudo o que mudou es
 | `carga/` (novo) | Reset e carga dos dados por SQL e Redis, e geração do mapa de ids | As rotas `/_teste` não existem no código de produção |
 | `testes/ids.js` (novo) e `testes/lib.js` | Tradução entre os códigos do kit (`E1`, `ARENA-A-01-001`, `U000123`) e os ids inteiros do sistema | O TicketFlow usa ids inteiros |
 | `executar.sh` | Chama `carga/` no lugar das rotas `/_teste` e informa o caminho do mapa de ids ao k6 | Consequência das duas linhas acima |
+| `verificador/verificar.py` (`ler_log`) | Aceita também o formato `INFO[...] VENDA ...` do console do k6 2.x, além de `msg="VENDA ..."` | Com o k6 2.4, nenhuma linha casava com o padrão original, e a invariante "nenhuma venda confirmada ao cliente se perdeu" passava sem conferir nada |
+| `executar.sh` (espera antes de verificar) | Espera `ESPERA_VERIFICACAO` segundos (padrão 10) entre o fim do k6 e o verificador | Consistência eventual da SAGA (ADR-002): a reserva é mostrada como confirmada quando o pagamento é aprovado, e o assento passa a vendido cerca de 1 s depois. No pico, 2 compras criadas no último segundo ainda não tinham concluído a venda quando o verificador rodou; segundos depois, todas estavam concluídas |
+| `verificador/estado_bancos.py` (novo) e `verificador/verificar.py` | O estado final (vendas, pagamentos aprovados e reservas) é lido dos bancos de cada serviço, no mesmo formato de `GET /_teste/vendas`, com ids traduzidos de volta para os códigos do kit e valores convertidos de reais para centavos. Em `verificar.py`, só a função `buscar_vendas` mudou: com `"estado_final": {"fonte": "bancos"}` no adaptador, ela chama o novo módulo; as invariantes não mudaram | As rotas `/_teste` não existem no código de produção |
 
 ## A fazer
 
-- `verificador/verificar.py`: ler o estado final dos bancos no lugar de `GET /_teste/vendas`, e converter os valores de reais para centavos.
 - Fechar o adaptador quando a compra com vários assentos e o pagamento estiverem prontos.
 
 ## Ajustes ao contrato do TicketFlow (adaptador e `testes/lib.js`)

@@ -5,6 +5,10 @@
   "cabecalhos": {},
   "cabecalho_idempotencia": "Idempotency-Key",
   "cabecalhos_teste": {},
+  "estado_final": {
+    "fonte": "bancos",
+    "container_postgres": "ticketflow_postgres"
+  },
   "timeout_requisicao": "30s",
   "rotas": {
     "listar_assentos": {

@@ -35,6 +35,9 @@ for C in "${CENARIOS[@]}"; do
   ( cd "$RAIZ" && "$K6" run --quiet -e CENARIO="$C" -e PERFIL="$PERFIL" -e ADAPTADOR="$ADAPTADOR" \
       -e DADOS="$DADOS" -e FATOR="$FATOR" -e SAIDA="$SAIDA" -e MAPA_IDS="$RAIZ/carga/saida/mapa_ids.json" --console-output "$SAIDA/$C.console.log" \
       testes/cenarios.js ) || echo "   (k6 terminou com erro; o verificador registra o que houver)"
+  # Consistência eventual: compras confirmadas no fim do teste ainda concluem a venda (SAGA) por ~1-2 s.
+  echo "-- $C: aguardando ${ESPERA_VERIFICACAO:-10}s para as SAGAs em andamento terminarem"
+  sleep "${ESPERA_VERIFICACAO:-10}"
   echo "-- $C: verificando invariantes"
   python3 "$RAIZ/verificador/verificar.py" --adaptador "$ADAPTADOR" --cenario "$C" \
       --resultados "$SAIDA" --dados "$DADOS" || true

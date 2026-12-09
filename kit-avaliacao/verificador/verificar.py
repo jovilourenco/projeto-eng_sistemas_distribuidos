@@ -20,6 +20,10 @@ EVENTOS_DO_CENARIO = {"carga": ["E1", "E2", "E3"], "pico": ["E1", "E2", "E3"], "
 
 
 def buscar_vendas(adaptador, evento_id):
+    # TicketFlow (grupo_01): sem rotas /_teste em produção, o estado é lido dos bancos (ALTERACOES.md).
+    if (adaptador.get("estado_final") or {}).get("fonte") == "bancos":
+        from estado_bancos import buscar
+        return buscar(adaptador, evento_id)
     url = f"{adaptador['base_url']}/_teste/vendas?evento_id={evento_id}"
     cab = dict(adaptador.get("cabecalhos") or {})
     cab.update(adaptador.get("cabecalhos_teste") or {})
@@ -39,7 +43,8 @@ def ler_log(caminho):
     vendas, reservas = {}, {}
     if not caminho.exists():
         return vendas, reservas
-    padrao = re.compile(r'msg="(VENDA|RESERVA) (\S+) (\S+) (\S+)"')
+    # Aceita os dois formatos do console do k6: msg="VENDA ..." e INFO[0002] VENDA ... (k6 2.x)
+    padrao = re.compile(r'(?:msg=")?\b(VENDA|RESERVA) (\S+) (\S+) ([^\s"]+)')
     for linha in caminho.open(encoding="utf-8", errors="replace"):
         m = padrao.search(linha)
         if m:
