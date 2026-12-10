@@ -1,0 +1,60 @@
+spring:
+  application:
+    name: api-gateway
+
+  # Redis do rate limit (o mesmo do Compose, que o Reservas usa para as travas)
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+  # Validação do JWT do Keycloak. As chaves vêm do jwk-set-uri (endereço interno, na rede do Compose);
+  # o issuer é o que aparece no token, isto é, o endereço por onde o cliente pediu o token (localhost:8180).
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/ticketflow/protocol/openid-connect/certs}
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/ticketflow}
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: evento-assento
+              uri: ${EVENTO_ASSENTO_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/eventos/**
+            - id: reserva
+              uri: ${RESERVA_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/reservas/**,/ingressos/**
+          # Rate limit por usuário em todas as rotas (token bucket no Redis); acima do limite, 429.
+          default-filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@usuarioKeyResolver}"
+                redis-rate-limiter.replenishRate: ${gateway.rate-limit.por-segundo}
+                redis-rate-limiter.burstCapacity: ${gateway.rate-limit.rajada}
+                redis-rate-limiter.requestedTokens: 1
+
+gateway:
+  seguranca:
+    # false = perfil de teste do kit de avaliação (ADR-006): sem JWT, e os cabeçalhos X-Usuario-* enviados
+    # pelo cliente seguem para os serviços. Em produção, sempre true.
+    habilitada: ${GATEWAY_AUTENTICACAO_HABILITADA:true}
+  rate-limit:
+    # Requisições por segundo por usuário, com rajada de até "rajada" requisições
+    por-segundo: ${GATEWAY_RATE_LIMIT_POR_SEGUNDO:20}
+    rajada: ${GATEWAY_RATE_LIMIT_RAJADA:40}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+server:
+  port: 8080

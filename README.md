@@ -52,7 +52,7 @@ A arquitetura descreve o sistema completo planejado. A implementação ainda est
 | Eventos e Assentos | Eventos e assentos implementados; os assentos têm testes de integração. A participação na SAGA pelo RabbitMQ está no PR [#40](https://github.com/jovilourenco/projeto-eng_sistemas_distribuidos/pull/40). |
 | Reservas | Estrutura inicial. Ingressos e trava no Redis estão em andamento nas issues [#12](https://github.com/jovilourenco/projeto-eng_sistemas_distribuidos/issues/12), [#28](https://github.com/jovilourenco/projeto-eng_sistemas_distribuidos/issues/28) e [#34](https://github.com/jovilourenco/projeto-eng_sistemas_distribuidos/issues/34). |
 | Pagamentos | Estrutura inicial. |
-| API Gateway | Planejado; a pasta do serviço ainda não existe. |
+| API Gateway | Implementado: roteamento, validação do JWT do Keycloak e rate limit por usuário. |
 | Notificações | Planejado; a pasta do serviço ainda não existe, mas o banco `notificacao_db` já é criado. |
 
 ## Arquitetura
@@ -113,6 +113,7 @@ docker compose ps
 
 | Serviço | Endereço no computador |
 | :--- | :--- |
+| **API Gateway (ponto de entrada)** | <http://localhost:8080> |
 | Eventos e Assentos | <http://localhost:8081> |
 | Pagamentos | <http://localhost:8082> |
 | Reservas | <http://localhost:8083> |
@@ -121,7 +122,7 @@ docker compose ps
 | Redis | `localhost:6379` |
 | RabbitMQ | `localhost:5672`; painel em <http://localhost:15672> |
 
-A porta `8080` está reservada para o API Gateway.
+Os clientes devem usar o API Gateway; as portas dos serviços ficam expostas para desenvolvimento.
 
 Para o kit de avaliação, use um prazo de pagamento curto:
 
@@ -179,6 +180,25 @@ curl -X POST http://localhost:8081/realms/ticketflow/protocol/openid-connect/tok
 Para testar `GESTOR_EVENTO`, use `gestor.teste` / `gestor123`. As credenciais e o segredo são fictícios e apenas para desenvolvimento local.
 
 O Keycloak importa o arquivo na inicialização. Se o volume `keycloak_data` já contiver o realm `ticketflow`, edições no JSON não serão reaplicadas automaticamente. Em desenvolvimento local, para recriar os dados do Keycloak a partir do arquivo atualizado, remova o volume (`docker compose down -v`) e suba o Compose novamente.
+
+### API Gateway
+
+O `api-gateway` (Spring Cloud Gateway, porta `8080`) encaminha `/eventos/**` para o serviço de Eventos e Assentos e `/reservas/**` e `/ingressos/**` para o serviço de Reservas. O serviço de Pagamentos não é exposto.
+
+Envie o token do Keycloak no cabeçalho `Authorization`:
+
+```bash
+curl http://localhost:8080/eventos -H "Authorization: Bearer <access_token>"
+```
+
+- Sem token, ou com token inválido ou vencido: `401`.
+- `GET` em `/eventos/**`, `/reservas/**` e `/ingressos/**`: qualquer usuário autenticado. `POST`, `PUT` e `DELETE` em `/eventos/**`: só `GESTOR_EVENTO`; com outro perfil, `403`.
+- O gateway repassa o usuário aos serviços nos cabeçalhos `X-Usuario-Id` (claim `id_usuario` do token, atributo do usuário no Keycloak) e `X-Usuario-Perfil`. Os cabeçalhos enviados pelo cliente são descartados.
+- Rate limit por usuário no Redis (padrão: 20 requisições por segundo, rajada de 40, configuráveis por `GATEWAY_RATE_LIMIT_POR_SEGUNDO` e `GATEWAY_RATE_LIMIT_RAJADA`). Acima do limite, `429`.
+
+O gateway confere o `iss` do token: peça o token em `http://localhost:8180`, que é o endereço configurado em `KEYCLOAK_ISSUER_URI`.
+
+No perfil de teste do kit de avaliação (ADR-006), suba com `GATEWAY_AUTENTICACAO_HABILITADA=false`: o gateway não exige token e repassa os cabeçalhos `X-Usuario-*` enviados pelo kit.
 
 ---
 
