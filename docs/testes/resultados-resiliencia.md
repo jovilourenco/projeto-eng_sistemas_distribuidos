@@ -1,14 +1,14 @@
 # Resultados dos testes de resiliência
 
-Gerado por `scripts/teste_resiliencia.py` em 09/12/2026 22:52 UTC, com o `docker compose` da raiz do repositório (configuração padrão).
+Gerado por `scripts/teste_resiliencia.py` em 10/12/2026 17:13 UTC, com o `docker compose` da raiz do repositório (configuração padrão).
 
 ## Cenário 1 — RabbitMQ fora do ar durante as compras
 
 Objetivo: nenhum comando perdido ao derrubar o broker durante a publicação (ADR-004). 10 compras, cada uma com 1 assento, reserva e pagamento (APROVAR) enviados com o broker parado.
 
 Evento 1 criado com 10 assentos.
-`docker compose stop rabbitmq` às 22:52:14 UTC.
-Requisições com o broker parado: códigos HTTP 201: 10, 202: 10; mín 10 ms · média 39 ms · máx 492 ms.
+`docker compose stop rabbitmq` às 17:13:42 UTC.
+Requisições com o broker parado: códigos HTTP 201: 10, 202: 10; mín 8 ms · média 32 ms · máx 402 ms.
 
 Situação 12 s depois, ainda com o broker parado:
 - Outbox do Serviço de Reservas: 10 comando(s) pendente(s) (processado = false)
@@ -20,7 +20,7 @@ Situação 12 s depois, ainda com o broker parado:
 - **OK**: os comandos ficam guardados no Outbox enquanto o broker está fora
 - **OK**: nenhuma cobrança antes de os assentos serem reservados
 
-`docker compose start rabbitmq` às 22:52:28 UTC.
+`docker compose start rabbitmq` às 17:13:55 UTC.
 Todas as compras chegaram a um estado final 16 s depois de o broker voltar.
 
 Situação final:
@@ -39,24 +39,24 @@ Situação final:
 Objetivo: erro controlado em menos de 1 s, Circuit Breaker aberto, assento preservado e tentativa incerta resolvida pela SAGA quando o serviço volta (ADR-002). 8 compras.
 
 Evento 2: 8 reservas em AGUARDANDO_PAGAMENTO (assentos RESERVADO).
-`docker compose stop pagamento-service` às 22:52:50 UTC.
+`docker compose stop pagamento-service` às 17:14:16 UTC.
 
 | # | HTTP | tempo | status | estado |
 |---|------|-------|--------|--------|
-| 1 | 202 | 517 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
-| 2 | 202 | 517 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
-| 3 | 202 | 520 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
-| 4 | 202 | 520 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
-| 5 | 202 | 523 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
-| 6 | 202 | 24 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
-| 7 | 202 | 15 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
-| 8 | 202 | 17 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
+| 1 | 202 | 519 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
+| 2 | 202 | 531 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
+| 3 | 202 | 529 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
+| 4 | 202 | 530 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
+| 5 | 202 | 536 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
+| 6 | 202 | 16 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
+| 7 | 202 | 13 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
+| 8 | 202 | 14 ms | PAGAMENTO_EM_PROCESSAMENTO | PROCESSANDO_PAGAMENTO |
 
-Tempo de resposta com Pagamentos fora: mín 15 ms · média 332 ms · máx 523 ms.
+Tempo de resposta com Pagamentos fora: mín 13 ms · média 336 ms · máx 536 ms.
 Logs do Serviço de Reservas: 8 fallback(s), 3 chamada(s) barrada(s) pelo Circuit Breaker aberto.
 
 ```
-ticketflow_reserva  | 2026-12-09T22:52:53.525Z  WARN 1 --- [reserva-service] [io-8083-exec-10] b.e.r.client.impl.PagamentoClientImpl    : Fallback acionado para pagamento 7b540c09-4f75-3c40-bc56-3577a7b22d59:1 (motivo: CircuitBreaker 'pagamentoClient' is OPEN and does not permit further calls)
+ticketflow_reserva  | 2026-12-10T17:14:18.897Z  WARN 1 --- [reserva-service] [nio-8083-exec-2] b.e.r.client.impl.PagamentoClientImpl    : Fallback acionado para pagamento 5a0be11f-5949-3ed7-a8f7-a49e9c9bc8ac:1 (motivo: CircuitBreaker 'pagamentoClient' is OPEN and does not permit further calls)
 ```
 Assentos do evento com Pagamentos fora: {'RESERVADO': 8}
 
@@ -65,8 +65,8 @@ Assentos do evento com Pagamentos fora: {'RESERVADO': 8}
 - **OK**: o Circuit Breaker abriu e passou a barrar chamadas sem esperar o serviço
 - **OK**: os assentos continuam reservados para os compradores
 
-`docker compose start pagamento-service` às 22:52:56 UTC. Aguardando o SagaScheduler (ciclo de 30 s) resolver as tentativas incertas...
-Tentativas resolvidas 37 s depois de o serviço voltar.
+`docker compose start pagamento-service` às 17:14:21 UTC. Aguardando o SagaScheduler (ciclo de 30 s) resolver as tentativas incertas...
+Tentativas resolvidas 35 s depois de o serviço voltar.
 - Estado das reservas: AGUARDANDO_PAGAMENTO: 8
 - Registros no Serviço de Pagamentos: ANULADA: 8
 

@@ -18,7 +18,7 @@
   {
    "invariante": "E1: vendas dentro da capacidade",
    "ok": true,
-   "valor": "3634/20000",
+   "valor": "3605/20000",
    "detalhe": ""
   },
   {
@@ -66,7 +66,7 @@
   {
    "invariante": "E2: vendas dentro da capacidade",
    "ok": true,
-   "valor": "531/1200",
+   "valor": "543/1200",
    "detalhe": ""
   },
   {
@@ -114,7 +114,7 @@
   {
    "invariante": "E3: vendas dentro da capacidade",
    "ok": true,
-   "valor": "135/200",
+   "valor": "133/200",
    "detalhe": ""
   },
   {
@@ -156,20 +156,20 @@
  ],
  "violacoes": 0,
  "desempenho": {
-  "duracao_s": 399.4,
-  "requisicoes_por_s": 322.5,
-  "reservar_p95_ms": 6.8,
-  "pagar_p95_ms": 4.7,
-  "listar_p95_ms": 19.5,
-  "fluxo_p95_ms": 18610,
+  "duracao_s": 403.5,
+  "requisicoes_por_s": 329.6,
+  "reservar_p95_ms": 7.9,
+  "pagar_p95_ms": 5.7,
+  "listar_p95_ms": 26.2,
+  "fluxo_p95_ms": 19151,
   "taxa_erro": 0,
   "erros": 0,
   "rejeicoes_controladas": 0,
-  "reservas_ok": 3076,
-  "conflitos": 2195,
-  "pagamentos_aprovados": 2348,
-  "pagamentos_recusados": 728,
-  "assentos_vendidos": 4300,
-  "vendas_confirmadas_cliente": 2348
+  "reservas_ok": 3057,
+  "conflitos": 2178,
+  "pagamentos_aprovados": 2350,
+  "pagamentos_recusados": 707,
+  "assentos_vendidos": 4281,
+  "vendas_confirmadas_cliente": 2350
  }
 }

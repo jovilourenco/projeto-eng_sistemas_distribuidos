@@ -66,20 +66,20 @@
  ],
  "violacoes": 0,
  "desempenho": {
-  "duracao_s": 1.5,
-  "requisicoes_por_s": 3541.3,
-  "reservar_p95_ms": 15.5,
-  "pagar_p95_ms": 30.0,
+  "duracao_s": 1.2,
+  "requisicoes_por_s": 4136.0,
+  "reservar_p95_ms": 26.2,
+  "pagar_p95_ms": 34.5,
   "listar_p95_ms": 0,
-  "fluxo_p95_ms": 1272.8,
+  "fluxo_p95_ms": 1082.5,
   "taxa_erro": 0,
   "erros": 0,
   "rejeicoes_controladas": 0,
-  "reservas_ok": 45,
-  "conflitos": 4955,
-  "pagamentos_aprovados": 45,
+  "reservas_ok": 42,
+  "conflitos": 4958,
+  "pagamentos_aprovados": 42,
   "pagamentos_recusados": 0,
   "assentos_vendidos": 50,
-  "vendas_confirmadas_cliente": 45
+  "vendas_confirmadas_cliente": 42
  }
 }
