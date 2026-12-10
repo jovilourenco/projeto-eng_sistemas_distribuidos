@@ -28,6 +28,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import br.engsistemasdistribuidos.reserva.mensageria.ComandoAssento;
 import br.engsistemasdistribuidos.reserva.model.ChaveIdempotencia;
+import br.engsistemasdistribuidos.reserva.model.ChavePagamento;
 import br.engsistemasdistribuidos.reserva.model.EstadoReserva;
 import br.engsistemasdistribuidos.reserva.model.Ingresso;
 import br.engsistemasdistribuidos.reserva.model.MetodoPagamento;
@@ -38,6 +39,7 @@ import br.engsistemasdistribuidos.reserva.model.Reserva;
 import br.engsistemasdistribuidos.reserva.model.SimulacaoPagamento;
 import br.engsistemasdistribuidos.reserva.model.TipoIngresso;
 import br.engsistemasdistribuidos.reserva.repository.ChaveIdempotenciaRepository;
+import br.engsistemasdistribuidos.reserva.repository.ChavePagamentoRepository;
 import br.engsistemasdistribuidos.reserva.repository.OutboxEventRepository;
 import br.engsistemasdistribuidos.reserva.repository.ReservaRepository;
 import br.engsistemasdistribuidos.reserva.service.ReservaService;
@@ -64,7 +66,7 @@ public class ReservaServiceImpl implements ReservaService {
 
 
     /*
-     * Trava todos os assentos de uma vez, ou nenhum (ADR-003 e ADR-004). O script roda de forma atômica no Redis:
+     * Trava todos os assentos de uma vez, ou nenhum (ADR-003 e ADR-006). O script roda de forma atômica no Redis:
      * nenhuma outra requisição observa os assentos "meio travados", então não há ordem de travamento a respeitar
      * nem travas parciais a desfazer. Uma trava que já é desta mesma compra conta como livre.
      *   0: algum assento está travado por outra compra; nada é alterado.
@@ -102,6 +104,7 @@ public class ReservaServiceImpl implements ReservaService {
     private final ReservaRepository reservaRepository;
     private final OutboxEventRepository outboxRepository;
     private final ChaveIdempotenciaRepository chaveRepository;
+    private final ChavePagamentoRepository chavePagamentoRepository;
     private final TransactionTemplate transactionTemplate;
     private final ObjectMapper objectMapper;
     private final Duration prazoPagamento;
@@ -110,6 +113,7 @@ public class ReservaServiceImpl implements ReservaService {
                               ReservaRepository reservaRepository,
                               OutboxEventRepository outboxRepository,
                               ChaveIdempotenciaRepository chaveRepository,
+                              ChavePagamentoRepository chavePagamentoRepository,
                               TransactionTemplate transactionTemplate,
                               ObjectMapper objectMapper,
                               @Value("${reserva.prazo-pagamento:PT9M}") Duration prazoPagamento) {
@@ -117,6 +121,7 @@ public class ReservaServiceImpl implements ReservaService {
         this.reservaRepository = reservaRepository;
         this.outboxRepository = outboxRepository;
         this.chaveRepository = chaveRepository;
+        this.chavePagamentoRepository = chavePagamentoRepository;
         this.transactionTemplate = transactionTemplate;
         this.objectMapper = objectMapper;
         this.prazoPagamento = prazoPagamento;
@@ -239,6 +244,14 @@ public class ReservaServiceImpl implements ReservaService {
             if (chaveIdempotencia.equals(atual.getChavePagamento())) {
                 return conferirRepeticaoPagamento(atual, hash);
             }
+            var chaveAnterior = chavePagamentoRepository.findByIdReservaAndChave(atual.getId(), chaveIdempotencia);
+            if (chaveAnterior.isPresent()) {
+                if (!chaveAnterior.get().getHashRequisicao().equals(hash)) {
+                    throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                            "Esta Idempotency-Key já foi usada com uma requisição diferente.");
+                }
+                return atual;
+            }
             // Já existe um pedido em aberto (com outra chave) ou um pagamento em processamento: não gera outra
             // cobrança e devolve o estado atual (ADR-002, item 5: "uma tentativa, uma chamada").
             if (atual.isPagamentoSolicitado() || atual.getEstado() == EstadoReserva.PROCESSANDO_PAGAMENTO) {
@@ -249,11 +262,12 @@ public class ReservaServiceImpl implements ReservaService {
             Reserva aGravar = atual;
             try {
                 return transactionTemplate.execute(status -> {
+                    chavePagamentoRepository.saveAndFlush(new ChavePagamento(aGravar.getId(), chaveIdempotencia, hash));
                     aGravar.registrarPedidoPagamento(chaveIdempotencia, hash, metodo, simulacao, LocalDateTime.now());
                     // O @Version confere que ninguém alterou a compra desde que ela foi lida.
                     return reservaRepository.saveAndFlush(aGravar);
                 });
-            } catch (ObjectOptimisticLockingFailureException e) {
+            } catch (ObjectOptimisticLockingFailureException | DataIntegrityViolationException e) {
                 // Outra operação alterou a compra ao mesmo tempo; por exemplo, o orquestrador recebeu
                 // assento.reservado logo depois da criação. O pedido é reavaliado sobre o estado novo
                 // (ADR-002, item 4, regra 2), em vez de recusado.

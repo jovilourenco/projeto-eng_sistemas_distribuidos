@@ -16,7 +16,7 @@ O **tipo da mensagem é a routing key**. Todas as mensagens são JSON (`content-
 
 ## Comandos (Reservas → Eventos e Assentos)
 
-Publicados no exchange `ticketflow.assento`. Cada comando vale para **todos os assentos de uma compra (de 1 a 4)**, com a regra do tudo ou nada (ADR-004): ou todos os assentos mudam de status, ou nenhum muda.
+Publicados no exchange `ticketflow.assento`. Cada comando vale para **todos os assentos de uma compra (de 1 a 4)**, com a regra do tudo ou nada (ADR-006): ou todos os assentos mudam de status, ou nenhum muda.
 
 | Routing key | Transição | Respostas possíveis |
 | :--- | :--- | :--- |
@@ -45,6 +45,17 @@ Publicados no exchange `ticketflow.assento`. Cada comando vale para **todos os a
 Um comando sem os campos obrigatórios, com mais de 4 assentos ou com assento repetido, ou que não seja JSON válido, nunca é aplicado e vai diretamente para a fila de mensagens mortas, sem novas tentativas.
 
 Os assentos são alterados em ordem crescente de id, numa única transação. Duas compras que disputam assentos em comum travam as linhas na mesma ordem, e por isso uma espera a outra, sem deadlock.
+
+### Publicação pelo Outbox
+
+O Serviço de Reservas não publica os comandos direto: grava cada um na tabela `reserva.outbox_event`, na mesma transação da compra (Transactional Outbox, ADR-001). O `OutboxRelayScheduler` lê os eventos pendentes, do mais antigo para o mais novo, e os publica no exchange `ticketflow.assento`:
+
+- `tipo_evento` é a routing key, e `payload` é o corpo, enviado como bytes UTF-8 com `content-type: application/json` e modo de entrega persistente. O `messageId` da mensagem é o id do evento no Outbox, igual em todos os reenvios.
+- O relay usa *publisher confirms* e `mandatory`: o evento só é marcado como processado se o broker confirmar o recebimento (ack) **e** a mensagem tiver sido roteada para uma fila. Nack, mensagem devolvida, broker inacessível ou confirmação que não chega no prazo deixam o evento pendente.
+- No primeiro evento sem confirmação, o ciclo para; esse evento e os seguintes são reenviados no próximo ciclo, na mesma ordem. Assim um `assento.liberar` não passa na frente do `assento.reservar` da mesma compra.
+- Se o serviço cair entre a confirmação e a gravação da flag, o comando é publicado de novo. Como os comandos são idempotentes, a repetição é segura.
+- O Serviço de Reservas declara a mesma topologia de comandos (exchange, fila, DLX e DLQ, com os mesmos parâmetros), para que um comando publicado antes de o Serviço de Eventos e Assentos subir não fique sem fila.
+- Configuração em `application.yml`: `outbox.relay.intervalo-ms` (padrão 5000), `outbox.relay.lote` (100 eventos por ciclo) e `outbox.relay.timeout-confirmacao-ms` (5000).
 
 ## Respostas (Eventos e Assentos → Reservas)
 

@@ -121,10 +121,12 @@ services:
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       # Prazo para pagar a reserva. Padrão 9m; o kit de avaliação precisa de 20s.
-      RESERVA_PRAZOPAGAMENTO: ${RESERVA_PRAZO_PAGAMENTO:-9m}
+      RESERVA_PRAZO_PAGAMENTO: ${RESERVA_PRAZO_PAGAMENTO:-9m}
       # Intervalo da rotina de expiração (#53) e do relay do Outbox (#49). Para o kit: PT2S e 1000.
       RESERVA_EXPIRACAO_INTERVALO: ${RESERVA_EXPIRACAO_INTERVALO:-PT30S}
       OUTBOX_RELAY_INTERVALO_MS: ${OUTBOX_RELAY_INTERVALO_MS:-5000}
+      # A SAGA da #50 precisa consumir assento.reservado, assento.vendido e assento.liberado.
+      RESERVA_MENSAGERIA_HABILITADA: "true"
       # Serviço de Pagamentos dentro da rede do Compose (cliente HTTP da #51)
       PAGAMENTO_SERVICE_URL: http://pagamento-service:8082
       SERVER_PORT: 8083
@@ -138,7 +140,7 @@ services:
       rabbitmq:
         condition: service_healthy
       pagamento-service:
-        condition: service_healthy
+        condition: service_started
 
   # 8. API Gateway: ponto de entrada único (valida o JWT, repassa o usuário em X-Usuario-* e aplica o rate limit)
   api-gateway:

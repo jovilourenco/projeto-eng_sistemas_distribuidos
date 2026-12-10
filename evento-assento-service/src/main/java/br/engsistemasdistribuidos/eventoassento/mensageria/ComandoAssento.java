@@ -9,7 +9,7 @@ import java.util.UUID;
  * vem na routing key da mensagem.
  *
  * O comando vale para todos os assentos da compra, de 1 a {@link MensagensAssento#MAXIMO_ASSENTOS}:
- * ou todos mudam de status, ou nenhum muda (ADR-004, tudo ou nada).
+ * ou todos mudam de status, ou nenhum muda (ADR-006, tudo ou nada).
  *
  * @param idMensagem identificador da mensagem, devolvido na resposta para correlação
  * @param idCompra   compra que pede a transição; é ela que passa a deter os assentos
