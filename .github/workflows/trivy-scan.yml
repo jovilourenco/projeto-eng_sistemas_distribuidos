@@ -30,6 +30,7 @@ jobs:
           mvn -B -f evento-assento-service/pom.xml dependency:resolve
           mvn -B -f reserva-service/pom.xml dependency:resolve
           mvn -B -f pagamento-service/pom.xml dependency:resolve
+          mvn -B -f api-gateway/pom.xml dependency:resolve
       
       - name: Run Trivy
         uses: aquasecurity/trivy-action@master
