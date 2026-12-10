@@ -33,7 +33,7 @@ jobs:
             tokenSecret: 'SONAR_TOKEN_PAGAMENTO'
           - name: 'TicketFlow - API Gateway'
             path: 'api-gateway'
-            projectKey: 'api-gateway'
+            projectKey: 'ticketflow-api-gateway'
             tokenSecret: 'SONAR_TOKEN_GATEWAY'
 
     steps:
