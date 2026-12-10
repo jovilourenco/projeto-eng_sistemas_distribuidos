@@ -52,7 +52,7 @@ A arquitetura descreve o sistema completo planejado. A implementação ainda est
 | Eventos e Assentos | Eventos e assentos implementados; os assentos têm testes de integração. A participação na SAGA pelo RabbitMQ está no PR [#40](https://github.com/jovilourenco/projeto-eng_sistemas_distribuidos/pull/40). |
 | Reservas | Estrutura inicial. Ingressos e trava no Redis estão em andamento nas issues [#12](https://github.com/jovilourenco/projeto-eng_sistemas_distribuidos/issues/12), [#28](https://github.com/jovilourenco/projeto-eng_sistemas_distribuidos/issues/28) e [#34](https://github.com/jovilourenco/projeto-eng_sistemas_distribuidos/issues/34). |
 | Pagamentos | Estrutura inicial. |
-| API Gateway | Planejado; a pasta do serviço ainda não existe. |
+| API Gateway | Implementado: roteamento, validação do JWT do Keycloak e rate limit por usuário. |
 | Notificações | Planejado; a pasta do serviço ainda não existe, mas o banco `notificacao_db` já é criado. |
 
 ## Arquitetura
