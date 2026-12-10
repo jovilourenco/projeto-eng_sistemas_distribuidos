@@ -257,7 +257,13 @@ def cenario_broker():
     total = (agora_utc() - volta).total_seconds()
     log(f"Todas as compras chegaram a um estado final {total:.0f} s depois de o broker voltar.")
     log()
+    # CONCLUIDA grava o evento compra.concluida no Outbox na mesma transação; o relay o publica no ciclo
+    # seguinte (até 5 s). Espera o Outbox esvaziar em vez de conferir no mesmo instante.
+    limite = time.time() + 30
     pend = outbox_pendente(ids)
+    while pend > 0 and time.time() < limite:
+        time.sleep(1)
+        pend = outbox_pendente(ids)
     st = assentos_por_status(id_evento)
     pags = pagamentos(ids)
     aprovados = [p for p in pags if p[1] == "APROVADO"]

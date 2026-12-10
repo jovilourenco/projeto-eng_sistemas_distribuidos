@@ -1,6 +1,6 @@
 # ADR-005: API Gateway e segurança
 
-- **Status:** Pendente
+- **Status:** Aceito
 - **Data:** 2026-12-09
 - **Issue:** #66
 

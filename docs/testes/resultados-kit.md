@@ -1,6 +1,6 @@
 # Resultados do kit de avaliação
 
-Execução de 09/12/2026, perfil `leve`, com o kit compartilhado do professor adaptado ao TicketFlow (`kit-avaliacao/`, alterações em `kit-avaliacao/ALTERACOES.md` e decisões no ADR-006). Ambiente: Docker Compose local, com prazo de pagamento de 20 s, expiração a cada 2 s e relay do Outbox a cada 1 s.
+Execução de 10/12/2026, perfil `leve`, com o kit compartilhado do professor adaptado ao TicketFlow (`kit-avaliacao/`, alterações em `kit-avaliacao/ALTERACOES.md` e decisões no ADR-006). Ambiente: Docker Compose local, com prazo de pagamento de 20 s, expiração a cada 2 s e relay do Outbox a cada 1 s.
 
 Como reproduzir:
 
@@ -13,12 +13,12 @@ cd kit-avaliacao && ./executar.sh adaptadores/grupo_01.json leve
 
 | Cenário | O que testa | Invariantes | Requisições/s | Reservar p95 (ms) | Pagar p95 (ms) | Fluxo completo p95 (s) |
 | :--- | :--- | :---: | ---: | ---: | ---: | ---: |
-| carga | Carga contínua em 3 eventos | 25/25 ✅ | 322,5 | 6,8 | 4,7 | 18,6 |
-| pico | Pico de acessos | 25/25 ✅ | 501,5 | 6,9 | 4,9 | 19,4 |
-| corrida | 500 clientes disputando 50 assentos | 10/10 ✅ | 3541,3 | 15,5 | 30,0 | 1,3 |
-| idempotencia | Requisições repetidas | 14/14 ✅ | 91,6 | 15,9 | 7,4 | 0,0 |
-| expiracao | Reservas sem pagamento | 12/12 ✅ | 11,4 | 2,9 | 0,0 | 0,0 |
-| compensacao | Pagamentos recusados | 13/13 ✅ | 46,6 | 21,3 | 6,2 | 0,0 |
+| carga | Carga contínua em 3 eventos | 25/25 ✅ | 329,6 | 7,9 | 5,7 | 19,2 |
+| pico | Pico de acessos | 25/25 ✅ | 481,1 | 9,5 | 5,7 | 18,9 |
+| corrida | 500 clientes disputando 50 assentos | 10/10 ✅ | 4136,0 | 26,2 | 34,5 | 1,1 |
+| idempotencia | Requisições repetidas | 14/14 ✅ | 91,7 | 16,9 | 7,1 | 0,0 |
+| expiracao | Reservas sem pagamento | 12/12 ✅ | 11,4 | 2,7 | 0,0 | 0,0 |
+| compensacao | Pagamentos recusados | 13/13 ✅ | 46,9 | 8,9 | 5,8 | 0,0 |
 
 **Leitura dos tempos.** Reservar e pagar respondem em poucos milissegundos, porque a reserva é decidida pela trava no Redis e o pagamento é processado de forma assíncrona (resposta 202). O fluxo completo inclui a espera do cliente até a SAGA terminar: comando ao Serviço de Eventos e Assentos pelo Outbox e pelo RabbitMQ, cobrança e venda dos assentos. Esse tempo maior é o custo da consistência eventual escolhida no ADR-002.
 
@@ -30,13 +30,13 @@ Os arquivos de cada execução estão em `docs/testes/kit/` (`*.verificacao.json
 
 ### carga
 
-Carga contínua em 3 eventos. Duração: 399,4 s; reservas aceitas: 3076; conflitos (409): 2195; pagamentos aprovados: 2348; recusados: 728; assentos vendidos: 4300; vendas confirmadas ao cliente conferidas: 2348; taxa de erro: 0,00%.
+Carga contínua em 3 eventos. Duração: 403,5 s; reservas aceitas: 3057; conflitos (409): 2178; pagamentos aprovados: 2350; recusados: 707; assentos vendidos: 4281; vendas confirmadas ao cliente conferidas: 2350; taxa de erro: 0,00%.
 
 | Invariante | Resultado | Valor |
 | :--- | :---: | ---: |
 | E1: nenhum assento vendido duas vezes | OK | 0 |
 | E1: só assentos que existem foram vendidos | OK | 0 |
-| E1: vendas dentro da capacidade | OK | 3634/20000 |
+| E1: vendas dentro da capacidade | OK | 3605/20000 |
 | E1: nenhuma cobrança duplicada | OK | 0 |
 | E1: toda cobrança aprovada tem ingresso | OK | 0 |
 | E1: todo ingresso vendido foi pago | OK | 0 |
@@ -44,7 +44,7 @@ Carga contínua em 3 eventos. Duração: 399,4 s; reservas aceitas: 3076; confli
 | E1: uma reserva por chave de idempotência | OK | 0 |
 | E2: nenhum assento vendido duas vezes | OK | 0 |
 | E2: só assentos que existem foram vendidos | OK | 0 |
-| E2: vendas dentro da capacidade | OK | 531/1200 |
+| E2: vendas dentro da capacidade | OK | 543/1200 |
 | E2: nenhuma cobrança duplicada | OK | 0 |
 | E2: toda cobrança aprovada tem ingresso | OK | 0 |
 | E2: todo ingresso vendido foi pago | OK | 0 |
@@ -52,7 +52,7 @@ Carga contínua em 3 eventos. Duração: 399,4 s; reservas aceitas: 3076; confli
 | E2: uma reserva por chave de idempotência | OK | 0 |
 | E3: nenhum assento vendido duas vezes | OK | 0 |
 | E3: só assentos que existem foram vendidos | OK | 0 |
-| E3: vendas dentro da capacidade | OK | 135/200 |
+| E3: vendas dentro da capacidade | OK | 133/200 |
 | E3: nenhuma cobrança duplicada | OK | 0 |
 | E3: toda cobrança aprovada tem ingresso | OK | 0 |
 | E3: todo ingresso vendido foi pago | OK | 0 |
@@ -62,13 +62,13 @@ Carga contínua em 3 eventos. Duração: 399,4 s; reservas aceitas: 3076; confli
 
 ### pico
 
-Pico de acessos. Duração: 135,7 s; reservas aceitas: 1182; conflitos (409): 321; pagamentos aprovados: 802; recusados: 380; assentos vendidos: 1521; vendas confirmadas ao cliente conferidas: 802; taxa de erro: 0,00%.
+Pico de acessos. Duração: 135,9 s; reservas aceitas: 1141; conflitos (409): 288; pagamentos aprovados: 669; recusados: 472; assentos vendidos: 1285; vendas confirmadas ao cliente conferidas: 669; taxa de erro: 0,00%.
 
 | Invariante | Resultado | Valor |
 | :--- | :---: | ---: |
 | E1: nenhum assento vendido duas vezes | OK | 0 |
 | E1: só assentos que existem foram vendidos | OK | 0 |
-| E1: vendas dentro da capacidade | OK | 1182/20000 |
+| E1: vendas dentro da capacidade | OK | 1005/20000 |
 | E1: nenhuma cobrança duplicada | OK | 0 |
 | E1: toda cobrança aprovada tem ingresso | OK | 0 |
 | E1: todo ingresso vendido foi pago | OK | 0 |
@@ -76,7 +76,7 @@ Pico de acessos. Duração: 135,7 s; reservas aceitas: 1182; conflitos (409): 32
 | E1: uma reserva por chave de idempotência | OK | 0 |
 | E2: nenhum assento vendido duas vezes | OK | 0 |
 | E2: só assentos que existem foram vendidos | OK | 0 |
-| E2: vendas dentro da capacidade | OK | 259/1200 |
+| E2: vendas dentro da capacidade | OK | 212/1200 |
 | E2: nenhuma cobrança duplicada | OK | 0 |
 | E2: toda cobrança aprovada tem ingresso | OK | 0 |
 | E2: todo ingresso vendido foi pago | OK | 0 |
@@ -84,7 +84,7 @@ Pico de acessos. Duração: 135,7 s; reservas aceitas: 1182; conflitos (409): 32
 | E2: uma reserva por chave de idempotência | OK | 0 |
 | E3: nenhum assento vendido duas vezes | OK | 0 |
 | E3: só assentos que existem foram vendidos | OK | 0 |
-| E3: vendas dentro da capacidade | OK | 80/200 |
+| E3: vendas dentro da capacidade | OK | 68/200 |
 | E3: nenhuma cobrança duplicada | OK | 0 |
 | E3: toda cobrança aprovada tem ingresso | OK | 0 |
 | E3: todo ingresso vendido foi pago | OK | 0 |
@@ -94,7 +94,7 @@ Pico de acessos. Duração: 135,7 s; reservas aceitas: 1182; conflitos (409): 32
 
 ### corrida
 
-500 clientes disputando 50 assentos. Duração: 1,5 s; reservas aceitas: 45; conflitos (409): 4955; pagamentos aprovados: 45; recusados: 0; assentos vendidos: 50; vendas confirmadas ao cliente conferidas: 45; taxa de erro: 0,00%.
+500 clientes disputando 50 assentos. Duração: 1,2 s; reservas aceitas: 42; conflitos (409): 4958; pagamentos aprovados: 42; recusados: 0; assentos vendidos: 50; vendas confirmadas ao cliente conferidas: 42; taxa de erro: 0,00%.
 
 | Invariante | Resultado | Valor |
 | :--- | :---: | ---: |
@@ -111,7 +111,7 @@ Pico de acessos. Duração: 135,7 s; reservas aceitas: 1182; conflitos (409): 32
 
 ### idempotencia
 
-Requisições repetidas. Duração: 83,5 s; reservas aceitas: 400; conflitos (409): 0; pagamentos aprovados: 400; recusados: 0; assentos vendidos: 400; vendas confirmadas ao cliente conferidas: 400; taxa de erro: 0,00%.
+Requisições repetidas. Duração: 83,4 s; reservas aceitas: 400; conflitos (409): 0; pagamentos aprovados: 400; recusados: 0; assentos vendidos: 400; vendas confirmadas ao cliente conferidas: 400; taxa de erro: 0,00%.
 
 | Invariante | Resultado | Valor |
 | :--- | :---: | ---: |
@@ -151,7 +151,7 @@ Reservas sem pagamento. Duração: 35,3 s; reservas aceitas: 400; conflitos (409
 
 ### compensacao
 
-Pagamentos recusados. Duração: 53,3 s; reservas aceitas: 400; conflitos (409): 0; pagamentos aprovados: 0; recusados: 400; assentos vendidos: 0; vendas confirmadas ao cliente conferidas: 0; taxa de erro: 0,00%.
+Pagamentos recusados. Duração: 51,4 s; reservas aceitas: 400; conflitos (409): 0; pagamentos aprovados: 0; recusados: 400; assentos vendidos: 0; vendas confirmadas ao cliente conferidas: 0; taxa de erro: 0,00%.
 
 | Invariante | Resultado | Valor |
 | :--- | :---: | ---: |

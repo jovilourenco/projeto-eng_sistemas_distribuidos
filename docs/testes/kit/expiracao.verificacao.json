@@ -80,9 +80,9 @@
  "desempenho": {
   "duracao_s": 35.3,
   "requisicoes_por_s": 11.4,
-  "reservar_p95_ms": 2.9,
+  "reservar_p95_ms": 2.7,
   "pagar_p95_ms": 0,
-  "listar_p95_ms": 3.6,
+  "listar_p95_ms": 3.7,
   "fluxo_p95_ms": 0,
   "taxa_erro": 0,
   "erros": 0,
