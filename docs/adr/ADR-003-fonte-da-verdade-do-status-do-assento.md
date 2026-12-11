@@ -1,6 +1,6 @@
 # ADR-003: Fonte da verdade do status do assento
 
-- **Status:** Pendente
+- **Status:** Aceito
 - **Data:** 2026-11-02
 - **Issue:** #17
 

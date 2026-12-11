@@ -1,0 +1,59 @@
+name: Trivy Security Scan
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main, dev ]
+
+jobs:
+  trivy-scan:
+    name: Scan com Trivy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    
+    steps:
+      - name: Faz o checkout
+        uses: actions/checkout@v4
+
+      - name: Configura Java 17 e cache do Maven
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Popula o cache local do Maven (~/.m2)
+        run: |
+          mvn -B -f evento-assento-service/pom.xml dependency:resolve
+          mvn -B -f reserva-service/pom.xml dependency:resolve
+          mvn -B -f pagamento-service/pom.xml dependency:resolve
+          mvn -B -f api-gateway/pom.xml dependency:resolve
+      
+      - name: Run Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,config,secret'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+          severity: 'CRITICAL,HIGH,MEDIUM'
+      
+      - name: Envia resultados para o GitHub Security
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: 'trivy-results.sarif'
+      
+      - name: Mostrar resumo no log
+        uses: aquasecurity/trivy-action@master
+        if: always()
+        with:
+          scan-type: 'config'
+          scan-ref: '.'
+          scanners: 'vuln,config,secret'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'

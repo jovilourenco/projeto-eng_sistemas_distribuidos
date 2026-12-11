@@ -1,0 +1,175 @@
+{
+ "grupo": "grupo_01",
+ "cenario": "carga",
+ "resumo_k6_encontrado": true,
+ "invariantes": [
+  {
+   "invariante": "E1: nenhum assento vendido duas vezes",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E1: só assentos que existem foram vendidos",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E1: vendas dentro da capacidade",
+   "ok": true,
+   "valor": "3605/20000",
+   "detalhe": ""
+  },
+  {
+   "invariante": "E1: nenhuma cobrança duplicada",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E1: toda cobrança aprovada tem ingresso",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E1: todo ingresso vendido foi pago",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E1: valor cobrado igual à soma dos preços",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E1: uma reserva por chave de idempotência",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E2: nenhum assento vendido duas vezes",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E2: só assentos que existem foram vendidos",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E2: vendas dentro da capacidade",
+   "ok": true,
+   "valor": "543/1200",
+   "detalhe": ""
+  },
+  {
+   "invariante": "E2: nenhuma cobrança duplicada",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E2: toda cobrança aprovada tem ingresso",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E2: todo ingresso vendido foi pago",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E2: valor cobrado igual à soma dos preços",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E2: uma reserva por chave de idempotência",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E3: nenhum assento vendido duas vezes",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E3: só assentos que existem foram vendidos",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E3: vendas dentro da capacidade",
+   "ok": true,
+   "valor": "133/200",
+   "detalhe": ""
+  },
+  {
+   "invariante": "E3: nenhuma cobrança duplicada",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E3: toda cobrança aprovada tem ingresso",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E3: todo ingresso vendido foi pago",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E3: valor cobrado igual à soma dos preços",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "E3: uma reserva por chave de idempotência",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  },
+  {
+   "invariante": "nenhuma venda confirmada ao cliente se perdeu",
+   "ok": true,
+   "valor": 0,
+   "detalhe": ""
+  }
+ ],
+ "violacoes": 0,
+ "desempenho": {
+  "duracao_s": 403.5,
+  "requisicoes_por_s": 329.6,
+  "reservar_p95_ms": 7.9,
+  "pagar_p95_ms": 5.7,
+  "listar_p95_ms": 26.2,
+  "fluxo_p95_ms": 19151,
+  "taxa_erro": 0,
+  "erros": 0,
+  "rejeicoes_controladas": 0,
+  "reservas_ok": 3057,
+  "conflitos": 2178,
+  "pagamentos_aprovados": 2350,
+  "pagamentos_recusados": 707,
+  "assentos_vendidos": 4281,
+  "vendas_confirmadas_cliente": 2350
+ }
+}
